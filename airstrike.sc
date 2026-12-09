@@ -149,11 +149,14 @@ airstrike_here(rad, count, delay, pwr) -> (
 );
 
 __on_player_uses_item(p, it, h) -> (
-    if(it == null || it:2 == null, return());
-    cd = it:2:'components':'minecraft:custom_data';
-    if(cd == null, return());
+    // ИСПРАВЛЕНО: NBT заменен на Components в 1.20.5+
+    if(!it || !it:'components', return());
+    cd = it:'components':'minecraft:custom_data';
+    if(!cd, return());
+    
     n = p~'name';
     t = tick_time();
+    
     if(cd:'as_targeter' == 1,
         rem = (global_cd_targeter:n || 0) - t;
         if(rem > 0,
@@ -172,6 +175,7 @@ __on_player_uses_item(p, it, h) -> (
         );
         return('cancel')
     );
+    
     if(cd:'as_launcher' == 1,
         rem = (global_cd_launcher:n || 0) - t;
         if(rem > 0,
@@ -197,6 +201,7 @@ __on_player_uses_item(p, it, h) -> (
         dist = sqrt((tx - sx)^2 + (tz - sz)^2);
         steps = max(10, min(40, floor(dist / 3.5)));
         arc = max(6, dist * 0.22);
+        
         if(p~'sneaking',
             global_cd_launcher:n = t + 80;
             run('shake ' + n + ' 1.1 14 2');
