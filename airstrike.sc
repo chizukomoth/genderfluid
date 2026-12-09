@@ -33,7 +33,7 @@ as_boom(rx, ry, rz, pwr) -> (
     sound('entity.generic.explode', [rx, ry, rz], 3.5, 0.5, 'player');
     sound('entity.dragon_fireball.explode', [rx, ry, rz], 3.0, 0.6, 'player');
     particle('explosion_emitter', [rx, ry + 1, rz], max(1, floor(p / 2)), 1.5, 1.0, 1.5, 0);
-    particle('campfire_signal_smoke', [rx, ry + 1, rz], 25, 2.5, 1.5, 2.5, 0.03);
+    particle('large_smoke', [rx, ry + 1, rz], 25, 2.5, 1.5, 2.5, 0.03);
     particle('lava', [rx, ry + 1, rz], 20, 2.0, 1.0, 2.0, 0.12);
     spawn('firework_rocket', [rx, ry + 1.5, rz], '{LifeTime:0,FireworksItem:{id:"minecraft:firework_rocket",count:1,components:{"minecraft:fireworks":{flight_duration:1,explosions:[{shape:"large_ball",colors:[I;16711680,16753920,16776960],fade_colors:[I;16711680],has_trail:true,has_twinkle:true}]}}}}');
     run('shake at ' + floor(rx) + ' ' + floor(ry) + ' ' + floor(rz) + ' ' + (p * 12) + ' ' + (round(p * 0.45 * 100) / 100) + ' 18 2');
@@ -79,6 +79,7 @@ as_boom(rx, ry, rz, pwr) -> (
         if(air([fx, fy, fz]) && !air([fx, fy - 1, fz]), set([fx, fy, fz], 'fire'))
     )
 );
+
 as_curve_rocket(sx, sy, sz, tx, ty, tz, arc, steps, pwr) -> (
     st = max(5, steps || 22);
     mx = (sx + tx) / 2 + (rand(30) - 15);
@@ -95,7 +96,7 @@ as_curve_rocket(sx, sy, sz, tx, ty, tz, arc, steps, pwr) -> (
             nz = u*u*sz + 2*u*t*mz + t*t*tz;
             particle('flame', [nx, ny, nz], 6, 0.12, 0.12, 0.12, 0.02);
             particle('lava', [nx, ny, nz], 2, 0.08, 0.08, 0.08, 0.03);
-            particle('campfire_signal_smoke', [nx, ny, nz], 4, 0.18, 0.18, 0.18, 0.01);
+            particle('large_smoke', [nx, ny, nz], 4, 0.18, 0.18, 0.18, 0.01);
             particle('end_rod', [nx, ny, nz], 1, 0.04, 0.04, 0.04, 0);
             if(i == st, as_boom(tx, ty, tz, pwr))
         ))
