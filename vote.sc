@@ -10,7 +10,7 @@ __config() -> {
     'arguments' -> {
         'sec' -> {'type' -> 'int', 'min' -> 10, 'max' -> 3600, 'suggest' -> [30, 60, 120]},
         'raw_data' -> {'type' -> 'text'},
-        'idx' -> {'type' -> 'int', 'min' -> 1, 'max' -> 10}
+        'idx' -> {'type' -> 'int', 'min' -> 1, 'max' -> 15}
     },
     'command_permission' -> 'all'
 };
@@ -25,23 +25,25 @@ trim(s) -> (
 
 start_vote(sec, raw_data) -> (
     p = player();
-    if(p && p~'permission_level' < 2, print(p, format('r Нет прав.')); return());
-    if(global_vote != null, if(p, print(p, format('r Голосование уже идёт. Введи /vote stop'))); return());
+    if(p && p~'permission_level' < 2, print(p, format('r Нет прав для запуска опроса.')); return());
+    if(global_vote != null, if(p, print(p, format('r Опрос уже идёт. Введи /vote stop чтобы завершить.'))); return());
     
     parts = split('\\|', raw_data);
     question = trim(parts:0);
-    if(question == '', if(p, print(p, format('r Укажи тему голосования.'))); return());
+    if(question == '', if(p, print(p, format('r Напиши вопрос опроса.'))); return());
     
     options = [];
     if(length(parts) == 1,
         options = ['Да', 'Нет'],
         for(slice(parts, 1), opt = trim(_); if(opt != '', options += opt))
     );
-    if(length(options) < 2, if(p, print(p, format('r Нужно минимум 2 варианта.'))); return());
+    if(length(options) < 2, if(p, print(p, format('r Нужно минимум 2 варианта ответа.'))); return());
 
+    author = if(p, p~'name', 'Server');
     vid = tick_time();
     global_vote = {
         'id' -> vid,
+        'author' -> author,
         'q' -> question,
         'opts' -> options,
         'votes' -> {},
@@ -51,16 +53,22 @@ start_vote(sec, raw_data) -> (
     for(player('all'), pl = _;
         sound('block.note_block.pling', pos(pl), 0.8, 1.4, 'player');
         print(pl, '');
-        print(pl, format('e Голосование: ', 'w ' + question, '#888888  (' + sec + 'с)'));
+        if(author != 'Server',
+            run('tellraw ' + pl~'name' + ' [{"text":"ОПРОС ","color":"gold","bold":true},{"object":"player","player":{"name":"' + author + '"},"hat":true},{"text":" ' + author + ' ","color":"yellow"},{"text":"(' + sec + ' сек)","color":"gray"}]'),
+            print(pl, format('e ОПРОС ', '#888888 (' + sec + ' сек)'))
+        );
+        print(pl, format('w Вопрос: ', 'y ' + question));
         loop(length(options), i = _;
             idx = i + 1;
             print(pl, format(
-                'a  [ ' + idx + '. ' + options:i + ' ]',
+                'a  [ ' + idx + ' ] ',
+                'w ' + options:i + ' ',
+                '#555555 ◀ нажми',
                 '!/vote pick ' + idx,
-                '^a Нажми сюда, чтобы выбрать вариант №' + idx
+                '^a Кликни сюда, чтобы проголосовать за: ' + options:i
             ))
         );
-        print(pl, format('#888888  Нажми на кнопку выше или напиши номер в чат'));
+        print(pl, format('#888888 Кликни по варианту мышкой или напиши цифру в чат'));
         print(pl, '')
     );
 
@@ -74,7 +82,7 @@ vote_tick(vid) -> (
     if(rem > 0,
         for(player('all'), pl = _;
             if(!has(global_vote:'votes', pl~'name'),
-                display_title(pl, 'actionbar', format('e Голосование: ', 'w ' + global_vote:'q', '#888888  [' + rem + 'с]'), 0, 25, 0)
+                display_title(pl, 'actionbar', format('e Опрос: ', 'w ' + global_vote:'q', '#888888  (осталось ' + rem + 'с)'), 0, 25, 0)
             )
         );
         schedule(20, 'vote_tick', vid)
@@ -89,10 +97,10 @@ register_choice(p, idx) -> (
     prev = global_vote:'votes':n;
     global_vote:'votes':n = idx;
     sound('entity.experience_orb.pickup', pos(p), 0.6, 1.3, 'player');
-    display_title(p, 'actionbar', format('a Выбрано: ', 'w ' + opts:(idx - 1)), 0, 30, 5);
+    display_title(p, 'actionbar', format('a Твой выбор: ', 'w ' + opts:(idx - 1)), 0, 30, 5);
     if(prev == idx,
-        print(p, format('#888888 Ты уже выбрал: ', 'w ' + opts:(idx - 1))),
-        print(p, format('a Голос учтён: ', 'w ' + opts:(idx - 1)))
+        print(p, format('#888888 Ты уже выбрал вариант ', 'w [' + idx + '] ' + opts:(idx - 1))),
+        print(p, format('a Голос принят: ', 'w [' + idx + '] ' + opts:(idx - 1)))
     );
     true
 );
@@ -105,7 +113,7 @@ cast_vote(idx) -> (
 __on_player_message(p, msg) -> (
     if(global_vote == null, return());
     clean = trim(msg);
-    if(clean ~ '^[1-9]0?$',
+    if(clean ~ '^[1-9][0-5]?$',
         idx = number(clean);
         if(idx >= 1 && idx <= length(global_vote:'opts'),
             register_choice(p, idx);
@@ -117,9 +125,9 @@ __on_player_message(p, msg) -> (
 vote_status() -> (
     p = player();
     if(!p, return());
-    if(global_vote == null, print(p, format('#888888 Активных голосований сейчас нет.')); return());
+    if(global_vote == null, print(p, format('#888888 Активных опросов сейчас нет.')); return());
     rem = max(0, ceil((global_vote:'end' - tick_time()) / 20));
-    print(p, format('e Текущее голосование: ', 'w ' + global_vote:'q', '#888888  (осталось ' + rem + 'с, голосов: ' + length(global_vote:'votes') + ')'))
+    print(p, format('e Идёт опрос: ', 'w ' + global_vote:'q', '#888888  (осталось ' + rem + 'с, голосов: ' + length(global_vote:'votes') + ')'))
 );
 
 end_vote() -> (
@@ -137,20 +145,22 @@ finish_vote() -> (
     total = length(votes);
     counts = map(range(length(opts)), 0);
     for(values(votes), counts:(_ - 1) += 1);
+    max_cnt = max(counts);
 
     for(player('all'), pl = _;
         sound('entity.player.levelup', pos(pl), 0.6, 1.2, 'player');
         print(pl, '');
-        print(pl, format('e Итоги: ', 'w ' + v:'q', '#888888  (голосов: ' + total + ')'));
+        print(pl, format('e ИТОГИ ОПРОСА: ', 'w ' + v:'q', '#888888  (всего голосов: ' + total + ')'));
         loop(length(opts), i = _;
             cnt = counts:i;
             pct = if(total > 0, round(cnt * 100 / total), 0);
             bars = floor(pct / 10);
+            is_win = (total > 0 && cnt == max_cnt);
             print(pl, format(
-                'w  ' + opts:i + ': ',
-                'a ' + '▮' * bars,
+                (if(is_win, 'e ', 'w ')) + ' ' + opts:i + ': ',
+                (if(is_win, 'e ', 'a ')) + '▮' * bars,
                 '#555555 ' + '▯' * (10 - bars),
-                'e  ' + cnt + ' (' + pct + '%)'
+                (if(is_win, 'e  ' + cnt + ' (' + pct + '%) [Лидер]', 'w  ' + cnt + ' (' + pct + '%)'))
             ))
         );
         print(pl, '')
