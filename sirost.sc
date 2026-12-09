@@ -45,8 +45,8 @@ __on_player_uses_item(p, it, h) -> (
         tr = query(p, 'trace', 4.5, 'liquids');
         if(tr && block(tr) == 'water',
             bp = pos(tr);
-            if(bp:1 < 50 && !sky_light(bp),
-                if(rand(100) < 35,
+            if(50 > bp:1 && !sky_light(bp),
+                if(35 > rand(100),
                     schedule(1, _(outer(p), outer(h)) -> (
                         if(!p, return());
                         sl = if(h == 'mainhand', p~'selected_slot', 40);
@@ -70,7 +70,13 @@ __on_player_uses_item(p, it, h) -> (
         schedule(1, _(outer(p)) -> (
             if(!p, return());
             c = [pos(p):0, pos(p):1 + p~'eye_height', pos(p):2];
-            pot = first(entity_area('*', c, [3, 3, 3]), (_~'type' == 'splash_potion' || _~'type' == 'potion') && _~'age'  (
+            pot = first(entity_area('*', c, [3, 3, 3]), (_~'type' == 'splash_potion' || _~'type' == 'potion') && 3 >= _~'age');
+            if(pot, entity_event(pot, 'on_removed', 'sirost_splash'))
+        ))
+    )
+);
+
+__on_player_finishes_using_item(p, it, h) -> (
     if(it != null && it:0 == 'milk_bucket',
         uid = p~'uuid';
         if(has(global_infected, uid),
