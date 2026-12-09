@@ -25,19 +25,19 @@ trim(s) -> (
 
 start_vote(sec, raw_data) -> (
     p = player();
-    if(p && p~'permission_level' < 2, print(p, format('r Нет прав для запуска опроса.')); return());
-    if(global_vote != null, if(p, print(p, format('r Опрос уже идёт. Введи /vote stop'))); return());
+    if(p && p~'permission_level' < 2, print(p, format('#FF5555 Нет прав для запуска опроса.')); return());
+    if(global_vote != null, if(p, print(p, format('#FF5555 Опрос уже идёт. Введи /vote stop'))); return());
     
     parts = split('\\|', raw_data);
     question = trim(parts:0);
-    if(question == '', if(p, print(p, format('r Напиши вопрос опроса.'))); return());
+    if(question == '', if(p, print(p, format('#FF5555 Напиши вопрос опроса.'))); return());
     
     options = [];
     if(length(parts) == 1,
         options = ['Да', 'Нет'],
         for(slice(parts, 1), opt = trim(_); if(opt != '', options += opt))
     );
-    if(length(options) < 2, if(p, print(p, format('r Нужно минимум 2 варианта ответа.'))); return());
+    if(length(options) < 2, if(p, print(p, format('#FF5555 Нужно минимум 2 варианта ответа.'))); return());
 
     author = if(p, p~'name', 'Server');
     vid = tick_time();
@@ -52,24 +52,25 @@ start_vote(sec, raw_data) -> (
 
     for(player('all'), pl = _;
         nm = pl~'name';
-        sound('block.note_block.pling', pos(pl), 0.8, 1.4, 'player');
+        sound('block.note_block.pling', pos(pl), 0.7, 1.4, 'player');
         print(pl, '');
         if(author != 'Server',
-            run('tellraw ' + nm + ' [{"text":"ОПРОС ","color":"#FFAA00","bold":true},{"object":"player","player":{"name":"' + author + '"},"hat":true},{"text":" ' + author + ' ","color":"#FFE066"},{"text":"(' + sec + 'с)","color":"#888888"}]'),
-            print(pl, format('e ОПРОС ', '#888888 (' + sec + 'с)'))
+            run('tellraw ' + nm + ' [{"text":"  Опрос от ","color":"#888888"},{"object":"player","player":{"name":"' + author + '"},"hat":true},{"text":" ' + author + ' ","color":"#FFD166"},{"text":"• ' + sec + 'с","color":"#666666"}]'),
+            run('tellraw ' + nm + ' [{"text":"  Опрос ","color":"#FFD166"},{"text":"• ' + sec + 'с","color":"#666666"}]')
         );
-        print(pl, format('w Вопрос: ', 'y ' + question));
+        print(pl, format('#FFFFFF   ' + question));
+        print(pl, '');
         loop(length(options), i = _;
             idx = i + 1;
             print(pl, format(
-                'a  [ ' + idx + ' ] ',
-                'w ' + options:i + ' ',
-                '#666666 ◀ нажми',
+                '#72EFDD   [' + idx + '] ',
+                '#E0E0E0 ' + options:i,
                 '!/vote pick ' + idx,
-                '^a Нажми сюда, чтобы выбрать вариант №' + idx
+                '^#72EFDD Нажми, чтобы выбрать: ' + options:i
             ))
         );
-        print(pl, format('#888888 Нажми по варианту выше или введи /vote pick <номер>'));
+        print(pl, '');
+        print(pl, format('#666666   Нажми на нужный вариант выше'));
         print(pl, '')
     );
 
@@ -83,7 +84,7 @@ vote_tick(vid) -> (
     if(rem > 0,
         for(player('all'), pl = _;
             if(!has(global_vote:'votes', pl~'name'),
-                display_title(pl, 'actionbar', format('e Опрос: ', 'w ' + global_vote:'q', '#888888  [' + rem + 'с]'), 0, 25, 0)
+                display_title(pl, 'actionbar', format('#FFD166 Опрос: ', '#E0E0E0 ' + global_vote:'q', '#777777  • ' + rem + 'с'), 0, 25, 0)
             )
         );
         schedule(20, 'vote_tick', vid)
@@ -93,31 +94,31 @@ vote_tick(vid) -> (
 cast_vote(idx) -> (
     p = player();
     if(!p, return());
-    if(global_vote == null, print(p, format('#888888 Активного опроса сейчас нет.')); return());
+    if(global_vote == null, print(p, format('#777777 Активного опроса сейчас нет.')); return());
     opts = global_vote:'opts';
-    if(idx < 1 || idx > length(opts), print(p, format('r Нет такого варианта.')); return());
+    if(idx < 1 || idx > length(opts), print(p, format('#FF5555 Нет такого варианта.')); return());
     n = p~'name';
     prev = global_vote:'votes':n;
     global_vote:'votes':n = idx;
-    sound('entity.experience_orb.pickup', pos(p), 0.6, 1.3, 'player');
-    display_title(p, 'actionbar', format('a Твой выбор: ', 'w ' + opts:(idx - 1)), 0, 30, 5);
+    sound('entity.experience_orb.pickup', pos(p), 0.5, 1.3, 'player');
+    display_title(p, 'actionbar', format('#72EFDD Выбрано: ', '#FFFFFF ' + opts:(idx - 1)), 0, 30, 5);
     if(prev == idx,
-        print(p, format('#888888 Ты уже выбрал: ', 'w ' + opts:(idx - 1))),
-        print(p, format('a Голос принят: ', 'w ' + opts:(idx - 1)))
+        print(p, format('#777777   Ты уже выбрал: ', '#E0E0E0 ' + opts:(idx - 1))),
+        print(p, format('#72EFDD   Голос учтён: ', '#FFFFFF ' + opts:(idx - 1)))
     )
 );
 
 vote_status() -> (
     p = player();
     if(!p, return());
-    if(global_vote == null, print(p, format('#888888 Активных опросов нет.')); return());
+    if(global_vote == null, print(p, format('#777777 Активных опросов нет.')); return());
     rem = max(0, ceil((global_vote:'end' - tick_time()) / 20));
-    print(p, format('e Опрос: ', 'w ' + global_vote:'q', '#888888  (осталось ' + rem + 'с, голосов: ' + length(global_vote:'votes') + ')'))
+    print(p, format('#FFD166   Опрос: ', '#FFFFFF ' + global_vote:'q', '#777777  • осталось ' + rem + 'с, голосов: ' + length(global_vote:'votes')))
 );
 
 end_vote() -> (
     p = player();
-    if(p && p~'permission_level' < 2, print(p, format('r Нет прав.')); return());
+    if(p && p~'permission_level' < 2, print(p, format('#FF5555 Нет прав.')); return());
     if(global_vote != null, finish_vote())
 );
 
@@ -135,23 +136,24 @@ finish_vote() -> (
 
     for(player('all'), pl = _;
         nm = pl~'name';
-        sound('entity.player.levelup', pos(pl), 0.6, 1.2, 'player');
+        sound('entity.player.levelup', pos(pl), 0.5, 1.2, 'player');
         print(pl, '');
         if(author != 'Server',
-            run('tellraw ' + nm + ' [{"text":"ИТОГИ ОПРОСА ","color":"#FFAA00","bold":true},{"object":"player","player":{"name":"' + author + '"},"hat":true},{"text":" ' + author + ' ","color":"#FFE066"},{"text":"(голосов: ' + total + ')","color":"#888888"}]'),
-            run('tellraw ' + nm + ' [{"text":"ИТОГИ ОПРОСА ","color":"#FFAA00","bold":true},{"text":"(голосов: ' + total + ')","color":"#888888"}]')
+            run('tellraw ' + nm + ' [{"text":"  Итоги опроса от ","color":"#888888"},{"object":"player","player":{"name":"' + author + '"},"hat":true},{"text":" ' + author + ' ","color":"#FFD166"},{"text":"• голосов: ' + total + '","color":"#666666"}]'),
+            run('tellraw ' + nm + ' [{"text":"  Итоги опроса ","color":"#FFD166"},{"text":"• голосов: ' + total + '","color":"#666666"}]')
         );
-        print(pl, format('w Вопрос: ', 'y ' + v:'q'));
+        print(pl, format('#FFFFFF   ' + v:'q'));
+        print(pl, '');
         loop(length(opts), i = _;
             cnt = counts:i;
             pct = if(total > 0, round(cnt * 100 / total), 0);
             bars = floor(pct / 10);
             is_win = (total > 0 && cnt == max_cnt);
             print(pl, format(
-                (if(is_win, 'e ', 'w ')) + ' ' + opts:i + ': ',
-                (if(is_win, 'e ', 'a ')) + '▮' * bars,
-                '#555555 ' + '▯' * (10 - bars),
-                (if(is_win, 'e  ' + cnt + ' (' + pct + '%) [Лидер]', 'w  ' + cnt + ' (' + pct + '%)'))
+                (if(is_win, '#FFD166   ', '#AAAAAA   ')) + opts:i + '  ',
+                (if(is_win, '#FFD166 ', '#72EFDD ')) + '▮' * bars,
+                '#3A3A3A ' + '▯' * (10 - bars),
+                (if(is_win, '#FFD166   ' + cnt + ' (' + pct + '%)', '#777777   ' + cnt + ' (' + pct + '%)'))
             ))
         );
         print(pl, '')
