@@ -149,10 +149,14 @@ airstrike_here(rad, count, delay, pwr) -> (
 );
 
 __on_player_uses_item(p, it, h) -> (
-    // ИСПРАВЛЕНО: NBT заменен на Components в 1.20.5+
-    if(!it || !it:'components', return());
-    cd = it:'components':'minecraft:custom_data';
-    if(!cd, return());
+    // Проверяем, что предмет существует и это список (id, count, components)
+    if(!it || type(it) != 'list' || length(it) < 3, return());
+    
+    comp = it:2; // Достаем компоненты
+    if(!comp || type(comp) != 'map', return());
+    
+    cd = comp:'minecraft:custom_data'; // Достаем кастом дату
+    if(!cd || type(cd) != 'map', return());
     
     n = p~'name';
     t = tick_time();
