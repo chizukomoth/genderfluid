@@ -9,10 +9,10 @@ __config() -> {
     'arguments' -> {
         'x' -> {'type' -> 'int'},
         'z' -> {'type' -> 'int'},
-        'rad' -> {'type' -> 'int', 'min' -> 4, 'max' -> 80, 'suggest' -> [16, 25]},
-        'count' -> {'type' -> 'int', 'min' -> 1, 'max' -> 60, 'suggest' -> [14, 30]},
-        'delay' -> {'type' -> 'int', 'min' -> 1, 'max' -> 40, 'suggest' -> [3, 6]},
-        'pwr' -> {'type' -> 'int', 'min' -> 1, 'max' -> 12, 'suggest' ->}
+        'rad' -> {'type' -> 'int', 'min' -> 4, 'max' -> 80},
+        'count' -> {'type' -> 'int', 'min' -> 1, 'max' -> 60},
+        'delay' -> {'type' -> 'int', 'min' -> 1, 'max' -> 40},
+        'pwr' -> {'type' -> 'int', 'min' -> 1, 'max' -> 12}
     },
     'command_permission' -> 'ops'
 };
@@ -160,7 +160,7 @@ __on_player_uses_item(p, it, h) -> (
     if(cd:'as_targeter' == 1,
         rem = (global_cd_targeter:n || 0) - t;
         if(rem > 0,
-            display_title(p, 'actionbar', format('#FF5555 Связь со штабом: ', '#FFFFFF ' + str('%.1fs', rem/20)), 0, 20, 5);
+            display_title(p, 'actionbar', format('#FF5555 Связь c АОС: ', '#FFFFFF ' + str('%.1fs', rem/20)), 0, 20, 5);
             sound('block.dispenser.fail', pos(p), 0.7, 1.2, 'player');
             return('cancel')
         );
