@@ -20,7 +20,7 @@ is_sirost_vial(it) -> (
 );
 
 infect(ent) -> (
-    if(!ent || ent~'removed' || ent~'health' <= 0, return());
+    if(!ent || ent~'removed' || 0 >= ent~'health', return());
     if(ent~'type' == 'player' && (ent~'gamemode_id' == 1 || ent~'gamemode_id' == 3), return());
     uid = ent~'uuid';
     if(has(global_infected, uid), return());
@@ -36,31 +36,37 @@ sirost_splash(ent) -> (
     for(entity_area('living', c, [3.8, 2.5, 3.8]), target = _;
         tp = pos(target);
         dist = sqrt((tp:0 - c:0)^2 + (tp:1 - c:1)^2 + (tp:2 - c:2)^2);
-        if(dist <= 3.5, infect(target))
+        if(3.5 >= dist, infect(target))
     )
 );
 
 __on_player_uses_item(p, it, h) -> (
     if(it != null && it:0 == 'glass_bottle',
-        tr = query(p, 'trace', 4.5, 'liquids');
-        if(tr && block(tr) == 'water',
-            bp = pos(tr);
-            if(50 > bp:1 && !sky_light(bp),
-                if(35 > rand(100),
-                    schedule(1, _(outer(p), outer(h)) -> (
-                        if(!p, return());
-                        sl = if(h == 'mainhand', p~'selected_slot', 40);
-                        cur = inventory_get(p, sl);
-                        if(cur != null && cur:0 == 'potion',
-                            if(cur:1 > 1,
-                                inventory_set(p, sl, cur:1 - 1, cur:0, cur:2),
-                                inventory_set(p, sl, 0)
-                            );
-                            run('give ' + p~'name' + ' minecraft:splash_potion[minecraft:custom_name={text:"Флакон сырости",color:"#7A7D82",italic:false},minecraft:lore=[{text:"Мутная затхлая вода из глубоких пещер",color:"#4E5054",italic:false}],minecraft:potion_contents={custom_color:3553597},minecraft:custom_data={sirost_vial:1b}] 1');
-                            sound('block.brewing_stand.brew', pos(p), 0.6, 0.8, 'player');
-                            display_title(p, 'actionbar', format('#7A7D82 Вы набрали мутную пещерную воду'), 0, 30, 5)
-                        )
-                    ))
+        tr = query(p, 'trace', 4.5, 'liquids', 'blocks');
+        if(tr,
+            bname = str(block(tr));
+            if(bname == 'water' || bname == 'water_cauldron',
+                bp = pos(tr);
+                bm = biome(bp);
+                is_cave_bm = (bm == 'dripstone_caves' || bm == 'lush_caves' || bm == 'deep_dark');
+                if((55 > bp:1 && !sky_light(bp)) || is_cave_bm,
+                    chance = if(is_cave_bm, 45, 35);
+                    if(chance > rand(100),
+                        schedule(1, _(outer(p), outer(h)) -> (
+                            if(!p, return());
+                            sl = if(h == 'mainhand', p~'selected_slot', 40);
+                            cur = inventory_get(p, sl);
+                            if(cur != null && cur:0 == 'potion',
+                                if(cur:1 > 1,
+                                    inventory_set(p, sl, cur:1 - 1, cur:0, cur:2),
+                                    inventory_set(p, sl, 0)
+                                );
+                                run('give ' + p~'name' + ' minecraft:splash_potion[minecraft:custom_name={text:"Флакон сырости",color:"#7A7D82",italic:false},minecraft:lore=[{text:"Мутная затхлая вода из глубоких пещер",color:"#4E5054",italic:false}],minecraft:potion_contents={custom_color:3553597},minecraft:custom_data={sirost_vial:1b}] 1');
+                                sound('block.brewing_stand.brew', pos(p), 0.6, 0.8, 'player');
+                                display_title(p, 'actionbar', format('#7A7D82 Вы набрали мутную пещерную воду'), 0, 30, 5)
+                            )
+                        ))
+                    )
                 )
             )
         );
@@ -77,11 +83,12 @@ __on_player_uses_item(p, it, h) -> (
 );
 
 __on_player_finishes_using_item(p, it, h) -> (
-    if(it != null && it:0 == 'milk_bucket',
+    if(it != null && (it:0 == 'milk_bucket' || it:0 == 'mushroom_stew' || it:0 == 'rabbit_stew' || it:0 == 'suspicious_stew'),
         uid = p~'uuid';
         if(has(global_infected, uid),
             delete(global_infected, uid);
-            display_title(p, 'actionbar', format('#999999 Вы чувствуете себя бодрее'), 0, 25, 5)
+            sound('entity.generic.drink', pos(p), 0.6, 1.2, 'player');
+            display_title(p, 'actionbar', format('#999999 Вы согрелись, сырость отступила'), 0, 30, 5)
         )
     )
 );
@@ -96,12 +103,17 @@ __on_tick() -> (
         reveal_t = data:1;
         end_t = data:2;
         shown = data:3;
-        if(!ent || ent~'removed' || ent~'health' <= 0 || t >= end_t,
+        if(!ent || ent~'removed' || 0 >= ent~'health' || t >= end_t || ent~'dimension' == 'the_nether',
             if(ent && !ent~'removed' && ent~'type' == 'player' && shown,
-                display_title(ent, 'actionbar', format('#888888 Иммунитет поборол сырость'), 0, 30, 5)
+                msg = if(ent~'dimension' == 'the_nether', '#FFD166 Сухой жар Незера мгновенно высушил сырость', '#888888 Иммунитет поборол сырость');
+                display_title(ent, 'actionbar', format(msg), 0, 30, 5)
             );
             delete(global_infected, uid),
             c = pos(ent);
+            if(weather() != 'clear' && sky_light(c) > 10 && rand(3) == 0,
+                end_t += 40;
+                global_infected:uid = [ent, reveal_t, end_t, shown]
+            );
             if(t % 60 == 0,
                 for(entity_area('living', c, [1.5, 1.5, 1.5]), near = _;
                     if(near~'uuid' != uid && !has(global_infected, near~'uuid') && rand(10) == 0,
@@ -120,8 +132,11 @@ __on_tick() -> (
                 if(t % 100 == 0,
                     sound('entity.player.hurt', c, 0.15, 0.6, 'player');
                     modify(ent, 'effect', 'mining_fatigue', 40, 0, false, false);
-                    if(ent~'type' == 'player' && rand(2) == 0,
-                        display_title(ent, 'actionbar', format('#6E6E6E Лёгкий озноб от сырости'), 0, 25, 5)
+                    if(ent~'type' == 'player',
+                        modify(ent, 'pitch', ent~'pitch' + 4);
+                        if(rand(2) == 0,
+                            display_title(ent, 'actionbar', format('#6E6E6E Лёгкий озноб от сырости'), 0, 25, 5)
+                        )
                     )
                 )
             )
