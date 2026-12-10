@@ -2,173 +2,211 @@ __config() -> {
     'scope' -> 'global',
     'stay_loaded' -> true,
     'commands' -> {
-        '' -> 'give_vial'
+        '' -> 'help_cmd',
+        'give <target> <type>' -> 'force_infect',
+        'cure <target>' -> 'cure_player'
+    },
+    'arguments' -> {
+        'target' -> {'type' -> 'players', 'single' -> true},
+        'type' -> {'type' -> 'string', 'suggest' -> ['poisoning', 'dust_cough', 'altitude', 'swamp_fever']}
     },
     'command_permission' -> 'ops'
 };
 
-global_infected = {};
+global_sick = {};
+global_dust = {};
 
-give_vial() -> (
+help_cmd() -> (
     p = player();
-    if(!p, return());
-    run('give ' + p~'name' + ' minecraft:splash_potion[minecraft:custom_name={text:"Флакон сырости",color:"#7A7D82",italic:false},minecraft:lore=[{text:"Мутная затхлая вода из глубоких пещер",color:"#4E5054",italic:false}],minecraft:potion_contents={custom_color:3553597},minecraft:custom_data={sirost_vial:1b}] 1')
+    if(p, print(p, format('#FFD166 Болезни: ', '#CCCCCC /diseases give <игрок> <poisoning|dust_cough|altitude|swamp_fever> или /diseases cure <игрок>')))
 );
 
-is_sirost_vial(it) -> (
-    it != null && it:2 != null && it:2:'components':'minecraft:custom_data':'sirost_vial' == 1
-);
-
-infect(ent) -> (
-    if(!ent || ent~'removed' || 0 >= ent~'health', return());
-    if(ent~'type' == 'player' && (ent~'gamemode_id' == 1 || ent~'gamemode_id' == 3), return());
-    uid = ent~'uuid';
-    if(has(global_infected, uid), return());
+add_disease(p, dtype, duration) -> (
+    if(!p || p~'gamemode_id' == 1 || p~'gamemode_id' == 3, return());
+    n = p~'name';
+    if(!has(global_sick, n), global_sick:n = {});
+    if(has(global_sick:n, dtype), return());
     t = tick_time();
-    global_infected:uid = [ent, t + 360, t + 960, false, pos(ent)]
+    global_sick:n:dtype = [t + 200, t + duration, false]
 );
 
-sirost_splash(ent) -> (
-    c = pos(ent);
-    particle('ash', [c:0, c:1 + 0.5, c:2], 45, 1.6, 0.5, 1.6, 0.01);
-    particle('smoke', [c:0, c:1 + 0.4, c:2], 18, 1.2, 0.3, 1.2, 0.02);
-    sound('entity.splash_potion.break', c, 0.9, 0.7, 'player');
-    for(entity_area('living', c, [3.8, 2.5, 3.8]), target = _;
-        tp = pos(target);
-        dist = sqrt((tp:0 - c:0)^2 + (tp:1 - c:1)^2 + (tp:2 - c:2)^2);
-        if(3.5 >= dist, infect(target))
-    )
-);
-
-__on_player_uses_item(p, it, h) -> (
-    if(it != null && it:0 == 'glass_bottle',
-        tr = query(p, 'trace', 4.5, 'liquids', 'blocks');
-        if(tr,
-            bname = str(block(tr));
-            if(bname == 'water' || bname == 'water_cauldron',
-                bp = pos(tr);
-                bm = biome(bp);
-                is_cave_bm = (bm == 'dripstone_caves' || bm == 'lush_caves' || bm == 'deep_dark');
-                if((55 > bp:1 && !sky_light(bp)) || is_cave_bm,
-                    chance = if(is_cave_bm, 45, 35);
-                    if(chance > rand(100),
-                        schedule(1, _(outer(p), outer(h)) -> (
-                            if(!p, return());
-                            sl = if(h == 'mainhand', p~'selected_slot', 40);
-                            cur = inventory_get(p, sl);
-                            if(cur != null && cur:0 == 'potion',
-                                if(cur:1 > 1,
-                                    inventory_set(p, sl, cur:1 - 1, cur:0, cur:2),
-                                    inventory_set(p, sl, 0)
-                                );
-                                run('give ' + p~'name' + ' minecraft:splash_potion[minecraft:custom_name={text:"Флакон сырости",color:"#7A7D82",italic:false},minecraft:lore=[{text:"Мутная затхлая вода из глубоких пещер",color:"#4E5054",italic:false}],minecraft:potion_contents={custom_color:3553597},minecraft:custom_data={sirost_vial:1b}] 1');
-                                sound('block.brewing_stand.brew', pos(p), 0.6, 0.8, 'player');
-                                display_title(p, 'actionbar', format('#7A7D82 Вы набрали мутную пещерную воду'), 0, 30, 5)
-                            )
-                        ))
-                    )
-                )
-            )
-        );
+force_infect(target, dtype) -> (
+    p = player();
+    pl = player(target);
+    if(!pl,
+        if(p, print(p, format('#FF5555 Игрок не найден в сети.')));
         return()
     );
-    if(is_sirost_vial(it),
-        schedule(1, _(outer(p)) -> (
-            if(!p, return());
-            c = [pos(p):0, pos(p):1 + p~'eye_height', pos(p):2];
-            pot = first(entity_area('*', c, [3, 3, 3]), (_~'type' == 'splash_potion' || _~'type' == 'potion') && 3 >= _~'age');
-            if(pot, entity_event(pot, 'on_removed', 'sirost_splash'))
-        ))
-    )
+    add_disease(pl, dtype, 900);
+    if(p, print(p, format('#72EFDD Заражён (скрытая фаза 10с): ', '#FFFFFF ' + pl~'name' + ' -> ' + dtype)))
 );
 
-__on_player_jumps(p) -> (
-    uid = p~'uuid';
-    if(has(global_infected, uid) && global_infected:uid:3 && rand(4) == 0,
-        sound('block.bone_block.step', pos(p), 0.6, 0.7, 'player');
-        display_title(p, 'actionbar', format('#6E6E6E Колени хрустнули от сырости'), 0, 20, 5)
-    )
+cure_player(target) -> (
+    p = player();
+    pl = player(target);
+    if(!pl,
+        if(p, print(p, format('#FF5555 Игрок не найден в сети.')));
+        return()
+    );
+    n = pl~'name';
+    if(has(global_sick, n), delete(global_sick, n));
+    if(has(global_dust, n), delete(global_dust, n));
+    display_title(pl, 'actionbar', format('#72EFDD Все недомогания прошли'), 0, 30, 5);
+    if(p, print(p, format('#72EFDD Вылечен: ', '#FFFFFF ' + n)))
 );
 
 __on_player_finishes_using_item(p, it, h) -> (
-    if(it != null && (it:0 == 'milk_bucket' || it:0 == 'mushroom_stew' || it:0 == 'rabbit_stew' || it:0 == 'suspicious_stew'),
-        uid = p~'uuid';
-        if(has(global_infected, uid),
-            delete(global_infected, uid);
-            sound('entity.generic.drink', pos(p), 0.6, 1.2, 'player');
-            display_title(p, 'actionbar', format('#999999 Вы согрелись, сырость отступила'), 0, 30, 5)
+    if(!it, return());
+    nm = it:0;
+    n = p~'name';
+    if(nm == 'milk_bucket',
+        if(has(global_sick, n),
+            delete(global_sick, n);
+            display_title(p, 'actionbar', format('#72EFDD Молоко сняло все симптомы'), 0, 30, 5)
+        );
+        return()
+    );
+    if(nm == 'beef' || nm == 'porkchop' || nm == 'chicken' || nm == 'mutton' || nm == 'rotten_flesh' || nm == 'poisonous_potato' || nm == 'spider_eye',
+        if(30 > rand(100), add_disease(p, 'poisoning', 900));
+        return()
+    );
+    if(nm == 'cooked_beef' || nm == 'cooked_porkchop' || nm == 'cooked_chicken' || nm == 'cooked_mutton' || nm == 'baked_potato' || nm == 'sweet_berries',
+        if(has(global_sick, n) && has(global_sick:n, 'poisoning'),
+            delete(global_sick:n, 'poisoning');
+            display_title(p, 'actionbar', format('#A3B18A Желудок успокоился'), 0, 25, 5)
+        )
+    );
+    if(nm == 'potion',
+        if(has(global_sick, n) && has(global_sick:n, 'dust_cough'),
+            delete(global_sick:n, 'dust_cough');
+            global_dust:n = 0;
+            display_title(p, 'actionbar', format('#72EFDD Вода прочистила горло от шахтёрской пыли'), 0, 30, 5)
+        )
+    );
+    if(nm == 'honey_bottle' || nm == 'golden_carrot' || nm == 'golden_apple',
+        if(has(global_sick, n),
+            if(has(global_sick:n, 'swamp_fever'), delete(global_sick:n, 'swamp_fever'));
+            if(has(global_sick:n, 'altitude'), delete(global_sick:n, 'altitude'));
+            display_title(p, 'actionbar', format('#FFD166 Вам стало заметно лучше'), 0, 30, 5)
         )
     )
 );
 
+__on_player_breaks_block(p, b) -> (
+    if(p~'gamemode_id' == 1, return());
+    bp = pos(b);
+    if(30 > bp:1,
+        bn = str(b);
+        if(bn == 'stone' || bn == 'deepslate' || bn == 'coal_ore' || bn == 'deepslate_coal_ore' || bn == 'gravel' || bn == 'tuff',
+            n = p~'name';
+            global_dust:n = (global_dust:n || 0) + 1;
+            if(global_dust:n >= 45,
+                global_dust:n = 0;
+                add_disease(p, 'dust_cough', 800)
+            )
+        )
+    )
+);
+
+__on_player_takes_damage(p, a, s, e) -> (
+    if(!e, return());
+    et = e~'type';
+    if(et == 'zombie' || et == 'drowned' || et == 'husk' || et == 'witch',
+        bm = biome(pos(p));
+        if((bm == 'swamp' || bm == 'mangrove_swamp') && 20 > rand(100),
+            add_disease(p, 'swamp_fever', 1000)
+        )
+    )
+);
 __on_tick() -> (
     t = tick_time();
-    if(t % 20 != 0 || length(global_infected) == 0, return());
-    for(pairs(global_infected), pair = _;
-        uid = pair:0;
-        data = pair:1;
-        ent = data:0;
-        reveal_t = data:1;
-        end_t = data:2;
-        shown = data:3;
-        last_pos = data:4;
-        if(!ent || ent~'removed' || 0 >= ent~'health' || t >= end_t || ent~'dimension' == 'the_nether',
-            if(ent && !ent~'removed' && ent~'type' == 'player' && shown,
-                msg = if(ent~'dimension' == 'the_nether', '#FFD166 Сухой жар Незера высушил сырость', '#888888 Иммунитет поборол сырость');
-                display_title(ent, 'actionbar', format(msg), 0, 30, 5)
+    if(t % 20 != 0, return());
+
+    for(player('all'), pl = _;
+        if(pl~'gamemode_id' == 0 || pl~'gamemode_id' == 2,
+            c = pos(pl);
+            n = pl~'name';
+            if(c:1 > 155 && rand(25) == 0,
+                add_disease(pl, 'altitude', 600)
             );
-            delete(global_infected, uid),
-            c = pos(ent);
-            warm_blk = first(rect(floor(c:0), floor(c:1), floor(c:2), 2, 1, 2), (block(_) == 'campfire' || block(_) == 'soul_campfire' || block(_) == 'furnace' || block(_) == 'blast_furnace') && block_state(_, 'lit') == 'true');
-            if(warm_blk,
-                end_t = end_t - 100;
-                particle('cloud', [c:0, c:1 + 1.0, c:2], 4, 0.25, 0.4, 0.25, 0.02);
-                if(ent~'type' == 'player' && rand(2) == 0,
-                    display_title(ent, 'actionbar', format('#FFD166 Тепло огня прогоняет сырость...'), 0, 20, 5)
-                )
-            );
-            if(weather() != 'clear' && sky_light(c) > 10 && rand(3) == 0,
-                end_t = end_t + 40
-            );
-            if(t % 60 == 0,
-                for(entity_area('living', c, [1.5, 1.5, 1.5]), near = _;
-                    if(near~'uuid' != uid && !has(global_infected, near~'uuid') && rand(10) == 0,
-                        infect(near)
-                    )
-                )
-            );
-            if(t >= reveal_t,
-                if(!shown,
-                    shown = true;
-                    if(ent~'type' == 'player',
-                        display_title(ent, 'actionbar', format('#7A7D82 От сырости слегка запершило в горле...'), 0, 35, 5)
-                    )
+            if(global_dust:n && global_dust:n > 0 && sky_light(c) > 12,
+                global_dust:n = max(0, global_dust:n - 2)
+            )
+        )
+    );
+
+    if(length(global_sick) == 0, return());
+    for(pairs(global_sick), p_entry = _;
+        n = p_entry:0;
+        dmap = p_entry:1;
+        pl = player(n);
+        if(!pl || length(dmap) == 0,
+            delete(global_sick, n),
+            c = pos(pl);
+            for(pairs(copy(dmap)), d_entry = _;
+                dtype = d_entry:0;
+                info = d_entry:1;
+                rev_t = info:0;
+                end_t = info:1;
+                shown = info:2;
+
+                cured = false;
+                if(dtype == 'dust_cough' && sky_light(c) > 13 && t % 60 == 0,
+                    end_t = end_t - 80
                 );
-                particle('ash', [c:0, c:1 + 1.1, c:2], 3, 0.25, 0.35, 0.25, 0.005);
-                moved = sqrt((c:0 - last_pos:0)^2 + (c:2 - last_pos:2)^2);
-                if(0.1 > moved && t % 80 == 0 && rand(4) == 0,
-                    bp = [floor(c:0), floor(c:1), floor(c:2)];
-                    under = str(block([bp:0, bp:1 - 1, bp:2]));
-                    if(air(bp) && (under == 'dirt' || under == 'grass_block' || under == 'stone' || under == 'deepslate' || under == 'cobblestone'),
-                        mush = if(rand(2) == 0, 'brown_mushroom', 'red_mushroom');
-                        set(bp, mush);
-                        sound('block.fungus.place', bp, 0.5, 1.1, 'player')
-                    )
+                if(dtype == 'altitude' && 140 > c:1,
+                    cured = true;
+                    display_title(pl, 'actionbar', format('#72EFDD На низкой высоте дышать стало легко'), 0, 30, 5)
                 );
-                if(t % 100 == 0,
-                    sound('entity.panda.sneeze', c, 0.45, 0.85, 'player');
-                    particle('ash', [c:0, c:1 + 1.4, c:2], 8, 0.2, 0.2, 0.2, 0.04);
-                    modify(ent, 'effect', 'mining_fatigue', 40, 0, false, false);
-                    if(ent~'type' == 'player',
-                        modify(ent, 'pitch', ent~'pitch' + 6);
-                        modify(ent, 'motion', [ent~'motion':0, 0.18, ent~'motion':2]);
-                        if(rand(2) == 0,
-                            display_title(ent, 'actionbar', format('#6E6E6E Апчхи! Лёгкий озноб от сырости'), 0, 25, 5)
-                        )
+
+                if(t >= end_t || cured,
+                    if(!cured && shown,
+                        display_title(pl, 'actionbar', format('#888888 Организм справился с недомоганием'), 0, 30, 5)
+                    );
+                    delete(global_sick:n, dtype),
+                    if(t >= rev_t,
+                        if(!shown,
+                            shown = true;
+                            msg = if(dtype == 'poisoning', '#A3B18A В животе нехорошо заурчало...',
+                                  if(dtype == 'dust_cough', '#666666 В лёгких першит от угольной пыли...',
+                                  if(dtype == 'altitude', '#90E0EF На высоте кружится голова...',
+                                  '#E07A5F Вас бросает то в жар, то в озноб...')));
+                            display_title(pl, 'actionbar', format(msg), 0, 35, 5)
+                        );
+
+                        if(dtype == 'poisoning' && t % 120 == 0,
+                            sound('entity.zombie.ambient', c, 0.25, 0.5, 'player');
+                            modify(pl, 'effect', 'nausea', 70, 0, false, false);
+                            if(pl~'hunger' > 6, modify(pl, 'hunger', pl~'hunger' - 1))
+                        );
+
+                        if(dtype == 'dust_cough',
+                            particle('smoke', [c:0, c:1 + 1.4, c:2], 2, 0.15, 0.15, 0.15, 0.01);
+                            if(t % 80 == 0,
+                                sound('entity.panda.sneeze', c, 0.4, 0.7, 'player');
+                                modify(pl, 'pitch', pl~'pitch' + 5);
+                                modify(pl, 'effect', 'mining_fatigue', 30, 0, false, false)
+                            )
+                        );
+
+                        if(dtype == 'altitude' && t % 60 == 0,
+                            modify(pl, 'effect', 'slowness', 50, 0, false, false);
+                            sound('entity.warden.heartbeat', c, 0.35, 1.2, 'player')
+                        );
+
+                        if(dtype == 'swamp_fever' && t % 80 == 0,
+                            if(rand(2) == 0,
+                                particle('flame', [c:0, c:1 + 1.0, c:2], 5, 0.3, 0.4, 0.3, 0.01);
+                                sound('block.fire.extinguish', c, 0.2, 1.5, 'player'),
+                                particle('snowflake', [c:0, c:1 + 1.2, c:2], 6, 0.3, 0.4, 0.3, 0.01);
+                                modify(pl, 'freezing_ticks', 80)
+                            )
+                        );
+
+                        global_sick:n:dtype = [rev_t, end_t, shown]
                     )
                 )
-            );
-            global_infected:uid = [ent, reveal_t, end_t, shown, c]
+            )
         )
     )
 );
