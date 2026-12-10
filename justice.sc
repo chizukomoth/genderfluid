@@ -4,13 +4,19 @@ __config() -> {
     'commands' -> {
         '' -> 'give_tools',
         'book' -> 'give_guide_book',
+        'pardon_scroll' -> 'give_pardon_only',
         'set <time_str> <reason>' -> 'set_verdict',
         'preset <time_str>' -> 'set_time_only',
-        'reason <reason>' -> 'set_reason_only'
+        'reason <reason>' -> 'set_reason_only',
+        'pardon <target_name>' -> 'cmd_pardon',
+        'unmute <target_name>' -> 'cmd_unmute',
+        'unwarn <target_name>' -> 'cmd_unwarn',
+        'summon <target_name>' -> 'cmd_summon'
     },
     'arguments' -> {
         'time_str' -> {'type' -> 'string', 'suggest' -> ['perm', '10m', '1h', '1d', '7d']},
-        'reason' -> {'type' -> 'text'}
+        'reason' -> {'type' -> 'text'},
+        'target_name' -> {'type' -> 'string'}
     },
     'command_permission' -> _(p) -> if(!p, true, p~'permission_level' >= 2 || query(p, 'has_scoreboard_tag', 'judge'))
 };
@@ -24,6 +30,10 @@ is_judge(p) -> (
 
 is_hammer(it) -> (
     it != null && it:2 != null && it:2:'components':'minecraft:custom_data':'justice_hammer' == 1
+);
+
+is_pardon_scroll(it) -> (
+    it != null && it:2 != null && it:2:'components':'minecraft:custom_data':'pardon_scroll' == 1
 );
 
 spawn_blood(pp, intensity) -> (
@@ -67,7 +77,7 @@ get_cfg(p) -> (
 give_book_to(nm) -> (
     p1 = '{"text":"КОДЕКС СУДЬИ\\n\\n","bold":true,"color":"gold"},{"text":"1. Смена режима:\\n","bold":true,"color":"dark_aqua"},{"text":"ПКМ Молотом в воздух меняет режим:\\n• Варн\\n• Мут\\n• Кик\\n• Бан (срок)\\n• Пермабан","color":"black"}';
     p2 = '{"text":"2. Настройка:\\n","bold":true,"color":"dark_aqua"},{"text":"Shift + ПКМ Молотом открывает быстрое меню выбора времени и причины.\\n\\nВручную:\\n","color":"black"},{"text":"/justice set <время> <причина>","color":"dark_red"}';
-    p3 = '{"text":"3. Приговор:\\n","bold":true,"color":"dark_aqua"},{"text":"Удар ЛКМ Молотом по игроку запускает казнь и вызывает серверную команду.\\n\\nФормат времени:\\n30s, 15m, 2h, 7d или perm (навсегда).","color":"black"}';
+    p3 = '{"text":"3. Приговор:\\n","bold":true,"color":"dark_aqua"},{"text":"Удар ЛКМ Молотом по игроку запускает казнь и вызывает серверную команду.\\n\\nЗавет Помилования:\\nПКМ свитком открывает меню разбана, снятия мута и призыва.","color":"black"}';
     run('give ' + nm + ' minecraft:written_book[minecraft:written_book_content={title:"Кодекс Судьи",author:"Верховный Суд",pages:[[' + p1 + '],[' + p2 + '],[' + p3 + ']]}] 1')
 );
 
@@ -75,9 +85,18 @@ give_hammer_to(nm) -> (
     run('give ' + nm + ' minecraft:mace[minecraft:custom_name={"text":"Молот Правосудия","color":"#FFD166","italic":false},minecraft:lore=[{"text":"ЛКМ по игроку — привести приговор в исполнение","color":"#AAAAAA","italic":false},{"text":"ПКМ — сменить режим (Варн / Мут / Кик / Бан / Пермач)","color":"#72EFDD","italic":false},{"text":"Shift + ПКМ — открыть настройку времени и причины","color":"#FFD166","italic":false}],minecraft:enchantment_glint_override=true,minecraft:custom_data={justice_hammer:1b}] 1')
 );
 
+give_pardon_to(nm) -> (
+    run('give ' + nm + ' minecraft:paper[minecraft:custom_name={"text":"Завет Помилования","color":"#72EFDD","italic":false},minecraft:lore=[{"text":"ПКМ — открыть свиток милосердия","color":"#AAAAAA","italic":false},{"text":"Разбан, снятие мута/варна и призыв игрока","color":"#FFD166","italic":false}],minecraft:enchantment_glint_override=true,minecraft:custom_data={pardon_scroll:1b}] 1')
+);
+
 give_guide_book() -> (
     p = player();
     if(is_judge(p), give_book_to(p~'name'))
+);
+
+give_pardon_only() -> (
+    p = player();
+    if(is_judge(p), give_pardon_to(p~'name'))
 );
 
 give_tools() -> (
@@ -88,10 +107,10 @@ give_tools() -> (
     );
     nm = p~'name';
     give_hammer_to(nm);
+    give_pardon_to(nm);
     run('give ' + nm + ' minecraft:netherite_sword[minecraft:custom_name={"text":"Клинок Просвещения","color":"#72EFDD","italic":false},minecraft:lore=[{"text":"Только для операторов","color":"#FF5555","italic":false},{"text":"Удар по игроку посвящает его в Судьи","color":"#AAAAAA","italic":false}],minecraft:enchantment_glint_override=true,minecraft:custom_data={enlighten_blade:1b}] 1');
     give_book_to(nm)
 );
-
 open_settings_menu(p) -> (
     cfg = get_cfg(p);
     modes = ['ВАРН', 'МУТ', 'КИК', 'БАН', 'ПЕРМАБАН'];
@@ -116,6 +135,78 @@ open_settings_menu(p) -> (
         '^#FFD166 Нажми, чтобы вписать свой срок и причину'
     ));
     print(p, '')
+);
+
+open_pardon_menu(p) -> (
+    print(p, '');
+    print(p, format('#72EFDD Завет Помилования — выбери действие:'));
+    print(p, format(
+        '#FFD166  [Разбанить]', '?/justice pardon ', '^#FFD166 Вписать ник для разбана (/pardon)',
+        '  ',
+        '#90E0EF [Снять мут]', '?/justice unmute ', '^#90E0EF Вписать ник для снятия мута (/unmute)',
+        '  ',
+        '#A3B18A [Снять варн]', '?/justice unwarn ', '^#A3B18A Вписать ник для снятия варна (/unwarn)'
+    ));
+    online = filter(player('all'), _~'name' != p~'name');
+    if(length(online) > 0,
+        print(p, format('#AAAAAA  Призвать игрока к себе:'));
+        for(online, pl = _;
+            nm = pl~'name';
+            print(p, format('#72EFDD   • ' + nm, '!/justice summon ' + nm, '^#72EFDD Нажми, чтобы телепортировать ' + nm + ' к себе'))
+        )
+    );
+    print(p, '')
+);
+
+cmd_pardon(target_name) -> (
+    p = player();
+    if(!is_judge(p), return());
+    jname = p~'name';
+    run('pardon ' + target_name);
+    sound('ui.toast.challenge_complete', pos(p), 1.0, 1.2, 'player');
+    run('tellraw @a ["",{"text":"[ПОМИЛОВАНИЕ] ","color":"#72EFDD"},{"text":"Судья ' + jname + ' даровал прощение игроку ","color":"#CCCCCC"},{"text":"' + target_name + '","color":"#FFFFFF"},{"text":" (разбан).","color":"#CCCCCC"}]')
+);
+
+cmd_unmute(target_name) -> (
+    p = player();
+    if(!is_judge(p), return());
+    jname = p~'name';
+    run('unmute ' + target_name);
+    tp_pl = player(target_name);
+    if(tp_pl,
+        c = pos(tp_pl);
+        particle('totem_of_undying', [c:0, c:1 + 1.2, c:2], 25, 0.4, 0.6, 0.4, 0.05);
+        sound('entity.player.levelup', c, 1.0, 1.3, 'player');
+        display_title(tp_pl, 'actionbar', format('#72EFDD Судья ' + jname + ' снял с вас мут'), 0, 35, 5)
+    );
+    print(p, format('#72EFDD Снят мут с игрока: ', '#FFFFFF ' + target_name))
+);
+
+cmd_unwarn(target_name) -> (
+    p = player();
+    if(!is_judge(p), return());
+    run('unwarn ' + target_name);
+    sound('entity.experience_orb.pickup', pos(p), 0.8, 1.3, 'player');
+    print(p, format('#72EFDD Снято предупреждение с игрока: ', '#FFFFFF ' + target_name))
+);
+
+cmd_summon(target_name) -> (
+    p = player();
+    if(!is_judge(p), return());
+    pl = player(target_name);
+    if(!pl,
+        print(p, format('#FF5555 Игрок ' + target_name + ' не в сети.'));
+        return()
+    );
+    dest = pos(p);
+    old_p = pos(pl);
+    particle('reverse_portal', [old_p:0, old_p:1 + 1.0, old_p:2], 30, 0.4, 0.8, 0.4, 0.05);
+    sound('entity.enderman.teleport', old_p, 1.0, 1.0, 'player');
+    modify(pl, 'pos', dest);
+    particle('totem_of_undying', [dest:0, dest:1 + 1.0, dest:2], 25, 0.4, 0.7, 0.4, 0.05);
+    sound('entity.enderman.teleport', dest, 1.0, 1.2, 'player');
+    display_title(pl, 'actionbar', format('#72EFDD Вы призваны на суд к ', '#FFFFFF ' + p~'name'), 0, 35, 5);
+    print(p, format('#72EFDD Игрок призван: ', '#FFFFFF ' + target_name))
 );
 
 set_verdict(time_str, reason) -> (
@@ -145,6 +236,7 @@ set_reason_only(reason) -> (
     sound('ui.button.click', pos(p), 0.7, 1.4, 'player');
     display_title(p, 'actionbar', format('#72EFDD Причина: ', '#FFFFFF ' + reason), 0, 25, 5)
 );
+
 __on_tick() -> (
     if(tick_time() % 10 != 0, return());
     for(player('all'), p = _;
@@ -166,6 +258,14 @@ __on_tick() -> (
 );
 
 __on_player_uses_item(p, it, h) -> (
+    if(is_pardon_scroll(it),
+        if(!is_judge(p),
+            display_title(p, 'actionbar', format('#FF5555 Завет Помилования доступен только Судьям'), 0, 25, 5);
+            return('cancel')
+        );
+        open_pardon_menu(p);
+        return('cancel')
+    );
     if(!is_hammer(it), return());
     if(!is_judge(p),
         display_title(p, 'actionbar', format('#FF5555 Молот слишком тяжёл для простого смертного'), 0, 25, 5);
@@ -184,7 +284,6 @@ __on_player_uses_item(p, it, h) -> (
     display_title(p, 'actionbar', format(colors:m + ' Режим: ' + modes:m), 0, 35, 5);
     return('cancel')
 );
-
 enlighten_player(judge_op, target) -> (
     tname = target~'name';
     if(query(target, 'has_scoreboard_tag', 'judge'),
@@ -220,12 +319,14 @@ enlighten_player(judge_op, target) -> (
         sound('entity.player.levelup', c, 1.5, 0.8, 'player');
         spawn_blood([c:0, c:1 + 1.0, c:2], 1.8);
         give_hammer_to(tname);
+        give_pardon_to(tname);
         give_book_to(tname);
         display_title(target, 'title', format('#FFD166 ВЫ ПОСВЯЩЕНЫ В СУДЬИ'), 10, 50, 15);
         display_title(target, 'subtitle', format('#CCCCCC Прочтите Кодекс Судьи в инвентаре'), 10, 50, 15);
         run('tellraw @a ["",{"text":"[ПРАВОСУДИЕ] ","color":"#FFD166"},{"text":"Игрок ","color":"#CCCCCC"},{"text":"' + tname + '","color":"#FFFFFF"},{"text":" прошёл кровавое просвещение и стал новым Судьёй!","color":"#CCCCCC"}]')
     ))
 );
+
 anim_ban_pillars(target, tp) -> (
     cols = [];
     loop(6, i = _;
@@ -273,7 +374,6 @@ anim_ban_spear(target, tp) -> (
     );
     schedule(61, _(outer(spear)) -> if(spear && !spear~'removed', modify(spear, 'remove')))
 );
-
 anim_perm_walls(target, tp) -> (
     w1 = spawn('block_display', [tp:0 - 4.0, tp:1 - 0.5, tp:2 - 1.8], '{block_state:{Name:"minecraft:crying_obsidian"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.8f,3.6f,3.6f]}}');
     w2 = spawn('block_display', [tp:0 + 3.2, tp:1 - 0.5, tp:2 - 1.8], '{block_state:{Name:"minecraft:crying_obsidian"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.8f,3.6f,3.6f]}}');
