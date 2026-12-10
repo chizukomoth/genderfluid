@@ -171,7 +171,7 @@ enlighten_player(judge_op, target) -> (
         if(!target, return());
         c = pos(target);
         spawn('lightning_bolt', c, '{effect:1b}');
-        particle('flash', [c:0, c:1 + 1.0, c:2], 1, 0, 0, 0, 0);
+        particle('explosion_emitter', [c:0, c:1 + 1.0, c:2], 1, 0, 0, 0, 0);
         sound('entity.player.levelup', c, 1.5, 0.8, 'player');
         spawn_blood_effect([c:0, c:1 + 0.5, c:2], 0.8);
         give_hammer_to(tname);
