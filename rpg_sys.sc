@@ -36,6 +36,7 @@ global_wj = {};
 global_spec_allow = {};
 global_spec_prev_gm = {};
 global_spec_clk = {};
+global_spec_active = {};
 
 saved_spec = load_app_data();
 if(saved_spec != null && has(saved_spec, 'spec_allow'),
@@ -67,11 +68,12 @@ spec_remove(target) -> (
     save_spec_data();
     pl = player(target);
     if(pl && pl~'gamemode_id' == 3,
+        delete(global_spec_active, pl~'name');
         prev = global_spec_prev_gm:(pl~'name') || 'survival';
         run('gamemode ' + prev + ' ' + pl~'name');
         display_title(pl, 'actionbar', format('#FF5555 [Око] Доступ отозван, возврат в тело'), 0, 35, 5)
     );
-    if(p, print(p, format('#FFD166 [Око] ', '#FFFFFF Игрок ' + target + ' удалён из списка допуска.')))
+    if(p, print(p, format('#FFD166 [☢ Око] ', '#FFFFFF Игрок ' + target + ' удалён из списка допуска.')))
 );
 
 spec_list() -> (
@@ -79,8 +81,8 @@ spec_list() -> (
     if(!p, return());
     names = keys(global_spec_allow);
     if(length(names) == 0,
-        print(p, format('#888888 [Око] Список допуска пуст.')),
-        print(p, format('#72EFDD [Око] Разрешённые игроки: ', '#FFFFFF ' + join(', ', names)))
+        print(p, format('#888888 [☢ Око] Список допуска пуст.')),
+        print(p, format('#72EFDD [☢ Око] Разрешённые игроки: ', '#FFFFFF ' + join(', ', names)))
     )
 );
 
@@ -109,11 +111,13 @@ spec_toggle(p) -> (
     particle('spore_blossom_air', [c:0, c:1 + 1, c:2], 25, 0.5, 0.6, 0.5, 0.04);
     sound('block.sculk_sensor.clicking', c, 1.0, 1.9, 'player');
     if(p~'gamemode_id' == 3,
+        delete(global_spec_active, n);
         prev = global_spec_prev_gm:n || 'survival';
         run('gamemode ' + prev + ' ' + n);
         sound('block.respawn_anchor.charge', c, 0.9, 1.4, 'player'),
         gm_id = p~'gamemode_id';
         global_spec_prev_gm:n = if(gm_id == 1, 'creative', gm_id == 2, 'adventure', 'survival');
+        global_spec_active:n = true;
         run('gamemode spectator ' + n);
         sound('block.conduit.deactivate', c, 1.0, 1.6, 'player')
     )
@@ -229,7 +233,7 @@ install_chip(p, it, h) -> (
     );
     m = if(str(it) ~ 'boost_chip', ['clanker_boost', 'РЫВОК'],
            str(it) ~ 'djump_chip', ['clanker_djump', 'ДВОЙНОЙ ПРЫЖОК'],
-           ['clanker_wall', 'МАГНИТНЫЕ ЗАЦЕпы']);
+           ['clanker_wall', 'МАГНИТНЫЕ ЗАЦЕПЫ']);
     if(query(p, 'has_scoreboard_tag', m:0),
         display_title(p, 'actionbar', format('r [SYS] ERROR ', 'w // МОДУЛЬ УЖЕ УСТАНОВЛЕН'), 0, 30, 5);
         return()
@@ -285,7 +289,10 @@ __on_tick() -> (
         h2 = inventory_get(p, 40);
         has_inf = (h1 != null && h1:2 != null && h1:2:'components':'minecraft:custom_data':'rad_amulet_inf' == 1) ||
                   (h2 != null && h2:2 != null && h2:2:'components':'minecraft:custom_data':'rad_amulet_inf' == 1);
-        if(p~'gamemode_id' == 3 && (has(global_spec_allow, lower(n)) || p~'permission_level' >= 2),
+        if(p~'gamemode_id' != 3 && global_spec_active:n,
+            delete(global_spec_active, n)
+        );
+        if(p~'gamemode_id' == 3 && global_spec_active:n,
             if(t % 6 == 0,
                 particle('dust{color:[0.15,1.0,0.25],scale:1.1}', [c:0, c:1 + 0.8, c:2], 2, 0.25, 0.25, 0.25, 0.01);
                 particle('spore_blossom_air', [c:0, c:1 + 0.9, c:2], 2, 0.3, 0.3, 0.3, 0.01)
@@ -508,4 +515,3 @@ give_rpg_items() -> (
         run('give ' + nm + ' minecraft:clock[minecraft:custom_name={"text":"Модуль: Магнитные зацепы","color":"red","bold":true,"italic":false},minecraft:custom_data={wall_chip:1b}] 1')
     )
 );
-
