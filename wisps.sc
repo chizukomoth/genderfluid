@@ -77,9 +77,9 @@ cmd_random() -> (
     c = pos(p);
     l = p~'look';
     kind = if(rand(2) == 0, 'wisp', 'wasp');
-    r = round(rand(100)) / 100;
-    g = round(rand(100)) / 100;
-    b = round(rand(100)) / 100;
+    r = floor(rand(100)) / 100;
+    g = floor(rand(100)) / 100;
+    b = floor(rand(100)) / 100;
     spawn_spirit(kind, [c:0 + l:0*2.5, c:1 + 1.5, c:2 + l:2*2.5], r, g, b);
     print(p, format('#FFD166 Природный дух: ', '#FFFFFF ' + kind))
 );
@@ -96,26 +96,47 @@ cmd_clear() -> (
     if(p, print(p, format('#72EFDD Удалено духов: ', '#FFFFFF ' + cnt)))
 );
 
-spawn_dismember_part(tp) -> (
-    mats = ['minecraft:redstone_block', 'minecraft:bone_block', 'minecraft:red_concrete'];
-    mat = mats:(rand(length(mats)));
-    ang = rand(360);
-    vx = cos(ang) * (0.18 + rand(0.22));
-    vz = sin(ang) * (0.18 + rand(0.22));
-    vy = 0.25 + rand(0.25);
-    disp = spawn('item_display', [tp:0, tp:1 + 1.0, tp:2], '{item:{id:"' + mat + '",count:1},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.3f,0.3f,0.3f]}}');
-    if(disp,
-        loop(14, st = _;
-            schedule(st + 1, _(outer(disp), outer(vx), outer(vz), outer(vy), outer(st)) -> (
-                if(!disp || disp~'removed', return());
-                cp = pos(disp);
-                ny = cp:1 + vy - st * 0.045;
-                if(air([cp:0 + vx, ny, cp:2 + vz]),
-                    modify(disp, 'pos', [cp:0 + vx, ny, cp:2 + vz])
-                )
-            ))
-        );
-        schedule(50, _(outer(disp)) -> if(disp && !disp~'removed', modify(disp, 'remove')))
+spawn_hit_particles(prey, tp) -> (
+    is_clanker = query(prey, 'has_scoreboard_tag', 'clanker');
+    center = [tp:0, tp:1 + 1.0, tp:2];
+    if(is_clanker,
+        sound('compsystem:server_ambient', center, 0.9, 1.6, 'player');
+        sound('block.anvil.land', center, 0.5, 1.9, 'player');
+        particle('electric_spark', center, 25, 0.4, 0.5, 0.4, 0.25);
+        loop(5,
+            ang = rand(360);
+            spd = 0.2 + rand(0.25);
+            vx = cos(ang) * spd;
+            vz = sin(ang) * spd;
+            vy = 0.2 + rand(0.25);
+            loop(8, st = _;
+                schedule(st + 1, _(outer(center), outer(vx), outer(vz), outer(vy), outer(st)) -> (
+                    px = center:0 + vx * (st + 1);
+                    py = center:1 + vy * (st + 1) - (st * st) * 0.03;
+                    pz = center:2 + vz * (st + 1);
+                    particle('electric_spark', [px, py, pz], 2, 0.05, 0.05, 0.05, 0.05)
+                ))
+            )
+        ),
+        sound('entity.player.attack.crit', center, 1.1, 0.6, 'player');
+        sound('block.bone_block.break', center, 1.1, 0.7, 'player');
+        particle('dust{color:[0.85,0.02,0.02],scale:1.5}', center, 20, 0.35, 0.45, 0.35, 0.05);
+        particle('block{block_state:"minecraft:redstone_block"}', center, 12, 0.35, 0.45, 0.35, 0.18);
+        loop(6,
+            ang = rand(360);
+            spd = 0.18 + rand(0.22);
+            vx = cos(ang) * spd;
+            vz = sin(ang) * spd;
+            vy = 0.22 + rand(0.22);
+            loop(9, st = _;
+                schedule(st + 1, _(outer(center), outer(vx), outer(vz), outer(vy), outer(st)) -> (
+                    px = center:0 + vx * (st + 1);
+                    py = center:1 + vy * (st + 1) - (st * st) * 0.035;
+                    pz = center:2 + vz * (st + 1);
+                    particle('dust{color:[0.85,0.02,0.02],scale:1.3}', [px, py, pz], 2, 0.04, 0.04, 0.04, 0.01)
+                ))
+            )
+        )
     )
 );
 render_spirit_body(c, col, kind, t) -> (
@@ -212,10 +233,7 @@ __on_tick() -> (
                     if(prey,
                         data:'prey' = prey;
                         data:'grab_t' = t;
-                        sound('entity.warden.sonic_boom', c, 0.9, 1.5, 'player');
-                        if(prey~'type' == 'player',
-                            
-                        )
+                        sound('entity.warden.sonic_boom', c, 0.9, 1.5, 'player')
                     )
                 );
 
@@ -233,10 +251,7 @@ __on_tick() -> (
                         draw_beam([c:0, c:1 + 0.55, c:2], [hold_x, hold_y + 1.0, hold_z], col);
 
                         if(t % 20 == 0,
-                            sound('entity.player.attack.crit', [hold_x, hold_y, hold_z], 1.1, 0.6, 'player');
-                            sound('block.bone_block.break', [hold_x, hold_y, hold_z], 1.2, 0.7, 'player');
-                            particle('dust{color:[0.85,0.02,0.02],scale:1.5}', [hold_x, hold_y + 1.0, hold_z], 18, 0.35, 0.45, 0.35, 0.05);
-                            spawn_dismember_part([hold_x, hold_y, hold_z]);
+                            spawn_hit_particles(prey, [hold_x, hold_y, hold_z]);
                             pname = if(prey~'type' == 'player', prey~'name', prey~'uuid');
                             run('damage ' + pname + ' 4.5 minecraft:magic')
                         )
