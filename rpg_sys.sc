@@ -69,9 +69,9 @@ spec_remove(target) -> (
     if(pl && pl~'gamemode_id' == 3,
         prev = global_spec_prev_gm:(pl~'name') || 'survival';
         run('gamemode ' + prev + ' ' + pl~'name');
-        display_title(pl, 'actionbar', format('#FF5555 [☢ Око] Доступ отозван, возврат в тело'), 0, 35, 5)
+        display_title(pl, 'actionbar', format('#FF5555 [Око] Доступ отозван, возврат в тело'), 0, 35, 5)
     );
-    if(p, print(p, format('#FFD166 [☢ Око] ', '#FFFFFF Игрок ' + target + ' удалён из списка допуска.')))
+    if(p, print(p, format('#FFD166 [Око] ', '#FFFFFF Игрок ' + target + ' удалён из списка допуска.')))
 );
 
 spec_list() -> (
@@ -79,8 +79,8 @@ spec_list() -> (
     if(!p, return());
     names = keys(global_spec_allow);
     if(length(names) == 0,
-        print(p, format('#888888 [☢ Око] Список допуска пуст.')),
-        print(p, format('#72EFDD [☢ Око] Разрешённые игроки: ', '#FFFFFF ' + join(', ', names)))
+        print(p, format('#888888 [Око] Список допуска пуст.')),
+        print(p, format('#72EFDD [Око] Разрешённые игроки: ', '#FFFFFF ' + join(', ', names)))
     )
 );
 
@@ -98,7 +98,7 @@ spec_toggle(p) -> (
         particle('dust{color:[0.1,1.0,0.2],scale:1.5}', [c:0, c:1 + 1, c:2], 20, 0.5, 0.5, 0.5, 0.05);
         sound('block.sculk_sensor.clicking', c, 1.2, 2.0, 'player');
         sound('block.lava.extinguish', c, 0.8, 1.5, 'player');
-        display_title(p, 'actionbar', format('#FF5555 [☢ ОКО] УТЕЧКА РАДИАЦИИ // ', '#FFFFFF Доступ запрещён'), 0, 35, 5);
+        display_title(p, 'actionbar', format('a [☢] ОПАСНО // ', 'w ДОСТУП ЗАПРЕЩЁН'), 0, 35, 5);
         return()
     );
     loop(12, k = _;
@@ -111,13 +111,11 @@ spec_toggle(p) -> (
     if(p~'gamemode_id' == 3,
         prev = global_spec_prev_gm:n || 'survival';
         run('gamemode ' + prev + ' ' + n);
-        sound('block.respawn_anchor.charge', c, 0.9, 1.4, 'player');
-        display_title(p, 'actionbar', format('a [☢ ОКО] ', 'w ОБОЛОЧКА ВОССТАНОВЛЕНА ', 'a // ФИЗИЧЕСКОЕ ТЕЛО'), 0, 30, 5),
+        sound('block.respawn_anchor.charge', c, 0.9, 1.4, 'player'),
         gm_id = p~'gamemode_id';
         global_spec_prev_gm:n = if(gm_id == 1, 'creative', gm_id == 2, 'adventure', 'survival');
         run('gamemode spectator ' + n);
-        sound('block.conduit.deactivate', c, 1.0, 1.6, 'player');
-        display_title(p, 'actionbar', format('a [☢ ОКО] ', 'w РАСЩЕПЛЕНИЕ МАТЕРИИ ', 'a // РЕЖИМ СПЕКТАТОРА'), 0, 30, 5)
+        sound('block.conduit.deactivate', c, 1.0, 1.6, 'player')
     )
 );
 rad_force_off(p, reason) -> (
@@ -231,7 +229,7 @@ install_chip(p, it, h) -> (
     );
     m = if(str(it) ~ 'boost_chip', ['clanker_boost', 'РЫВОК'],
            str(it) ~ 'djump_chip', ['clanker_djump', 'ДВОЙНОЙ ПРЫЖОК'],
-           ['clanker_wall', 'МАГНИТНЫЕ ЗАЦЕПЫ']);
+           ['clanker_wall', 'МАГНИТНЫЕ ЗАЦЕпы']);
     if(query(p, 'has_scoreboard_tag', m:0),
         display_title(p, 'actionbar', format('r [SYS] ERROR ', 'w // МОДУЛЬ УЖЕ УСТАНОВЛЕН'), 0, 30, 5);
         return()
@@ -502,12 +500,12 @@ give_rpg_items() -> (
     pl = player();
     if(pl,
         nm = pl~'name';
-        run('give ' + nm + ' minecraft:ender_eye[minecraft:custom_name={"text":"Око Спектатора","color":"green","bold":true,"italic":false},minecraft:lore=[{"text":"☢ Радиоактивный контур наблюдения","color":"dark_green","italic":false},{"text":"ПКМ — расщепить тело в спектатора и обратно","color":"gray","italic":false}],minecraft:enchantment_glint_override=true,minecraft:custom_data={spec_eye:1b}] 1');
-        run('give ' + nm + ' minecraft:nether_star[minecraft:custom_model_data={floats:[1450704.0f]},minecraft:custom_name={text:"Радиоактивный амулет",color:"green",bold":true,italic":false},minecraft:custom_data={rad_amulet:1b}] 1');
-        run('give ' + nm + ' minecraft:nether_star[minecraft:custom_model_data={floats:[1450704.0f]},minecraft:custom_name={text:"Стабильный изотоп",color:"aqua",bold":true,italic":false},minecraft:lore=[{"text":"Бесконечный ваниш с КД 3с на переключение","color":"gray","italic":false}],minecraft:custom_data={rad_amulet_inf:1b}] 1');
-        run('give ' + nm + ' minecraft:clock[minecraft:custom_name={text:"Модуль: Рывок",color:"red",bold":true,italic":false},minecraft:custom_data={boost_chip:1b}] 1');
-        run('give ' + nm + ' minecraft:clock[minecraft:custom_name={text:"Модуль: Двойной прыжок",color:"red",bold":true,italic":false},minecraft:custom_data={djump_chip:1b}] 1');
-        run('give ' + nm + ' minecraft:clock[minecraft:custom_name={text:"Модуль: Магнитные зацепы",color:"red",bold":true,italic":false},minecraft:custom_data={wall_chip:1b}] 1')
+        run('give ' + nm + ' minecraft:ender_eye[minecraft:custom_name={"text":"Око Спектатора","color":"green","bold":true,"italic":false},minecraft:enchantment_glint_override=true,minecraft:custom_data={spec_eye:1b}] 1');
+        run('give ' + nm + ' minecraft:nether_star[minecraft:custom_model_data={floats:[1450704.0]},minecraft:custom_name={"text":"Радиоактивный амулет","color":"green","bold":true,"italic":false},minecraft:custom_data={rad_amulet:1b}] 1');
+        run('give ' + nm + ' minecraft:nether_star[minecraft:custom_model_data={floats:[1450704.0]},minecraft:custom_name={"text":"Стабильный изотоп","color":"aqua","bold":true,"italic":false},minecraft:custom_data={rad_amulet_inf:1b}] 1');
+        run('give ' + nm + ' minecraft:clock[minecraft:custom_name={"text":"Модуль: Рывок","color":"red","bold":true,"italic":false},minecraft:custom_data={boost_chip:1b}] 1');
+        run('give ' + nm + ' minecraft:clock[minecraft:custom_name={"text":"Модуль: Двойной прыжок","color":"red","bold":true,"italic":false},minecraft:custom_data={djump_chip:1b}] 1');
+        run('give ' + nm + ' minecraft:clock[minecraft:custom_name={"text":"Модуль: Магнитные зацепы","color":"red","bold":true,"italic":false},minecraft:custom_data={wall_chip:1b}] 1')
     )
 );
 
