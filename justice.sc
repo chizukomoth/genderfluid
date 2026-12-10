@@ -18,13 +18,34 @@ __config() -> {
 global_judge_cfg = {};
 global_executing = {};
 
-spawn_blood_effect(pp, intensity) -> (
-    num_dust = max(1, floor(15 * intensity + 0.5));
-    num_block = max(1, floor(10 * intensity + 0.5));
-    num_crit = max(1, floor(8 * intensity + 0.5));
-    particle('dust{color:[1.0,0.0,0.0],scale:1.2}', pp, num_dust, 0.4, 0.5, 0.4, 0.05);
-    particle('block{block_state:"minecraft:redstone_block"}', pp, num_block, 0.4, 0.5, 0.4, 0.1);
-    particle('crit', pp, num_crit, 0.4, 0.4, 0.4, 0.15)
+spawn_blood(pp, intensity) -> (
+    cnt = max(1, floor(16 * intensity + 0.5));
+    particle('dust{color:[0.85,0.02,0.02],scale:1.4}', pp, cnt, 0.45, 0.55, 0.45, 0.04);
+    particle('block{block_state:"minecraft:redstone_block"}', pp, max(1, floor(10 * intensity)), 0.4, 0.5, 0.4, 0.12);
+    particle('crit', pp, max(1, floor(8 * intensity)), 0.4, 0.4, 0.4, 0.18);
+    pieces = min(6, max(2, floor(3 * intensity)));
+    loop(pieces,
+        ang = rand(360);
+        spd = 0.15 + rand(0.25);
+        vx = cos(ang) * spd;
+        vz = sin(ang) * spd;
+        vy = 0.25 + rand(0.3);
+        mat = if(rand(2) == 0, 'minecraft:red_concrete', 'minecraft:redstone_block');
+        bd = spawn('item_display', pp, '{item:{id:"' + mat + '",count:1},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.22f,0.12f,0.22f]}}');
+        if(bd,
+            loop(14, st = _;
+                schedule(st + 1, _(outer(bd), outer(vx), outer(vz), outer(vy), outer(st)) -> (
+                    if(!bd || bd~'removed', return());
+                    cp = pos(bd);
+                    ny = cp:1 + vy - st * 0.045;
+                    if(air([cp:0 + vx, ny, cp:2 + vz]),
+                        modify(bd, 'pos', [cp:0 + vx, ny, cp:2 + vz])
+                    )
+                ))
+            );
+            schedule(45 + rand(20), _(outer(bd)) -> if(bd && !bd~'removed', modify(bd, 'remove')))
+        )
+    )
 );
 
 is_judge(p) -> (
@@ -150,6 +171,8 @@ enlighten_player(judge_op, target) -> (
     );
     run('tag ' + tname + ' add judge');
     tp = pos(target);
+    spawn_blood([tp:0, tp:1 + 1.0, tp:2], 1.5);
+    sound('entity.player.attack.crit', tp, 1.4, 0.7, 'player');
     sound('ui.toast.challenge_complete', tp, 1.5, 1.0, 'player');
     sound('block.beacon.activate', tp, 1.5, 1.2, 'player');
     modify(target, 'effect', 'levitation', 35, 1, false, false);
@@ -162,6 +185,7 @@ enlighten_player(judge_op, target) -> (
             ang = k * 24;
             rad = 1.6 - (k / 35) * 1.1;
             particle('end_rod', [c:0 + cos(ang)*rad, c:1 + (k/35)*2.4, c:2 + sin(ang)*rad], 2, 0.05, 0.05, 0.05, 0.01);
+            particle('dust{color:[0.9,0.05,0.05],scale:1.1}', [c:0 - cos(ang)*rad, c:1 + (k/35)*2.0, c:2 - sin(ang)*rad], 2, 0.05, 0.05, 0.05, 0.01);
             particle('totem_of_undying', [c:0, c:1 + 1.2, c:2], 3, 0.4, 0.6, 0.4, 0.05)
         ))
     );
@@ -170,15 +194,116 @@ enlighten_player(judge_op, target) -> (
         if(!target, return());
         c = pos(target);
         spawn('lightning_bolt', c, '{effect:1b}');
-        particle('explosion_emitter', [c:0, c:1 + 1.0, c:2], 1, 0, 0, 0, 0);
+        particle('flash', [c:0, c:1 + 1.0, c:2], 1, 0, 0, 0, 0);
         sound('entity.player.levelup', c, 1.5, 0.8, 'player');
-        spawn_blood_effect([c:0, c:1 + 0.5, c:2], 0.8);
+        spawn_blood([c:0, c:1 + 1.0, c:2], 1.8);
         give_hammer_to(tname);
         give_book_to(tname);
         display_title(target, 'title', format('#FFD166 ВЫ ПОСВЯЩЕНЫ В СУДЬИ'), 10, 50, 15);
         display_title(target, 'subtitle', format('#CCCCCC Прочтите Кодекс Судьи в инвентаре'), 10, 50, 15);
-        run('tellraw @a ["",{"text":"[ПРАВОСУДИЕ] ","color":"#FFD166"},{"text":"Игрок ","color":"#CCCCCC"},{"text":"' + tname + '","color":"#FFFFFF"},{"text":" прошёл просвещение и стал новым Судьёй!","color":"#CCCCCC"}]')
+        run('tellraw @a ["",{"text":"[ПРАВОСУДИЕ] ","color":"#FFD166"},{"text":"Игрок ","color":"#CCCCCC"},{"text":"' + tname + '","color":"#FFFFFF"},{"text":" прошёл кровавое просвещение и стал новым Судьёй!","color":"#CCCCCC"}]')
     ))
+);
+
+anim_ban_pillars(target, tp) -> (
+    cols = [];
+    loop(6, i = _;
+        ang = i * 60;
+        px = tp:0 + cos(ang) * 2.8;
+        pz = tp:2 + sin(ang) * 2.8;
+        bd = spawn('block_display', [px - 0.35, tp:1 - 2.0, pz - 0.35], '{block_state:{Name:"minecraft:magma_block"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.7f,3.2f,0.7f]}}');
+        if(bd, cols += [bd, ang])
+    );
+    loop(60, st = _;
+        schedule(st, _(outer(target), outer(cols), outer(st)) -> (
+            if(!target, return());
+            c = pos(target);
+            r = max(0.5, 2.8 - (st / 60) * 2.3);
+            y_off = if(15 > st, -2.0 + (st / 15) * 2.0, 0.0);
+            for(cols, item = _;
+                bd = item:0;
+                ang = item:1 + st * 4;
+                if(bd && !bd~'removed',
+                    modify(bd, 'pos', [c:0 + cos(ang)*r - 0.35, c:1 + y_off, c:2 + sin(ang)*r - 0.35])
+                )
+            );
+            particle('flame', [c:0, c:1 + 0.8, c:2], 4, r * 0.4, 0.5, r * 0.4, 0.02)
+        ))
+    );
+    schedule(61, _(outer(cols)) -> for(cols, if(_:0 && !_:0~'removed', modify(_:0, 'remove'))))
+);
+
+anim_ban_spear(target, tp) -> (
+    spear = spawn('item_display', [tp:0, tp:1 + 11.0, tp:2], '{item:{id:"minecraft:trident",count:1},transformation:{left_rotation:[0f,0f,1f,0f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[2.4f,2.4f,2.4f]}}');
+    loop(60, st = _;
+        schedule(st, _(outer(target), outer(spear), outer(st)) -> (
+            if(!target || !spear || spear~'removed', return());
+            c = pos(target);
+            if(45 > st,
+                hover_y = c:1 + 8.0 + sin(st * 15) * 0.4;
+                modify(spear, 'pos', [c:0, hover_y, c:2]);
+                particle('end_rod', [c:0, hover_y - 1.0, c:2], 2, 0.2, 0.2, 0.2, 0.01),
+                prog = (st - 45) / 15;
+                cur_y = (c:1 + 8.0) - prog * 7.5;
+                modify(spear, 'pos', [c:0, cur_y, c:2]);
+                particle('flame', [c:0, cur_y + 1.0, c:2], 5, 0.15, 0.3, 0.15, 0.03)
+            )
+        ))
+    );
+    schedule(61, _(outer(spear)) -> if(spear && !spear~'removed', modify(spear, 'remove')))
+);
+
+anim_perm_walls(target, tp) -> (
+    w1 = spawn('block_display', [tp:0 - 4.0, tp:1 - 0.5, tp:2 - 1.8], '{block_state:{Name:"minecraft:crying_obsidian"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.8f,3.6f,3.6f]}}');
+    w2 = spawn('block_display', [tp:0 + 3.2, tp:1 - 0.5, tp:2 - 1.8], '{block_state:{Name:"minecraft:crying_obsidian"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.8f,3.6f,3.6f]}}');
+    sound('block.piston.extend', tp, 1.5, 0.5, 'player');
+    loop(60, st = _;
+        schedule(st, _(outer(target), outer(w1), outer(w2), outer(st)) -> (
+            if(!target, return());
+            c = pos(target);
+            dist = max(0.35, 3.6 - (st / 60) * 3.25);
+            if(w1 && !w1~'removed', modify(w1, 'pos', [c:0 - dist - 0.4, c:1 - 0.3, c:2 - 1.8]));
+            if(w2 && !w2~'removed', modify(w2, 'pos', [c:0 + dist - 0.4, c:1 - 0.3, c:2 - 1.8]));
+            particle('crimson_spore', [c:0, c:1 + 1.2, c:2], 8, 0.5, 0.6, 0.5, 0.04);
+            if(st % 15 == 0,
+                sound('block.anvil.land', c, 0.8, 0.6 + st * 0.01, 'player');
+                spawn('lightning_bolt', [c:0 + (rand(5) - 2.5), c:1, c:2 + (rand(5) - 2.5)], '{effect:1b}')
+            )
+        ))
+    );
+    schedule(61, _(outer(w1), outer(w2)) -> (
+        if(w1 && !w1~'removed', modify(w1, 'remove'));
+        if(w2 && !w2~'removed', modify(w2, 'remove'))
+    ))
+);
+anim_perm_blades(target, tp) -> (
+    blades = [];
+    loop(4, i = _;
+        ang = i * 90;
+        b = spawn('item_display', [tp:0 + cos(ang)*3.5, tp:1 + 2.5, tp:2 + sin(ang)*3.5], '{item:{id:"minecraft:netherite_sword",count:1},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[2.0f,2.0f,2.0f]}}');
+        if(b, blades += [b, ang])
+    );
+    loop(60, st = _;
+        schedule(st, _(outer(target), outer(blades), outer(st)) -> (
+            if(!target, return());
+            c = pos(target);
+            r = if(42 > st, 3.2, max(0.2, 3.2 - ((st - 42) / 18) * 3.0));
+            h = if(42 > st, 2.2 - (st / 42) * 1.0, 1.2);
+            for(blades, item = _;
+                b = item:0;
+                ang = item:1 + st * 14;
+                if(b && !b~'removed',
+                    modify(b, 'pos', [c:0 + cos(ang)*r, c:1 + h, c:2 + sin(ang)*r]);
+                    modify(b, 'yaw', ang + 90)
+                )
+            );
+            particle('soul_fire_flame', [c:0, c:1 + 0.5, c:2], 5, r * 0.5, 0.3, r * 0.5, 0.02);
+            if(st % 20 == 0,
+                spawn('lightning_bolt', c, '{effect:1b}')
+            )
+        ))
+    );
+    schedule(61, _(outer(blades)) -> for(blades, if(_:0 && !_:0~'removed', modify(_:0, 'remove'))))
 );
 
 execute_punishment(judge, target, cfg) -> (
@@ -213,7 +338,7 @@ execute_punishment(judge, target, cfg) -> (
         sound('entity.generic.explode', tp, 1.2, 1.2, 'player');
         particle('cloud', [tp:0, tp:1 + 1.0, tp:2], 35, 0.5, 0.6, 0.5, 0.15);
         modify(target, 'motion', [0, 1.8, 0]);
-        spawn_blood_effect([tp:0, tp:1 + 1.0, tp:2], 1.2);
+        spawn_blood([tp:0, tp:1 + 1.0, tp:2], 1.2);
         schedule(10, _(outer(tname)) -> (
             run('kick ' + tname)
         ));
@@ -230,36 +355,17 @@ execute_punishment(judge, target, cfg) -> (
     modify(target, 'effect', 'slowness', 100, 10, false, false);
     modify(target, 'effect', 'levitation', 65, 1, false, false);
     modify(target, 'effect', 'darkness', 90, 0, false, false);
+    spawn_blood([tp:0, tp:1 + 1.0, tp:2], 1.0);
 
     if(is_perm,
-        run('shake at ' + floor(tp:0) + ' ' + floor(tp:1) + ' ' + floor(tp:2) + ' 40 0.8 65 2');
+        run('shake at ' + floor(tp:0) + ' ' + floor(tp:1) + ' ' + floor(tp:2) + ' 40 0.85 65 2');
         display_title(target, 'title', format('#FF2A55 ВЕЧНОЕ ИЗГНАНИЕ'), 5, 60, 10);
-        display_title(target, 'subtitle', format('#FFFFFF ' + reason), 5, 60, 10),
+        display_title(target, 'subtitle', format('#FFFFFF ' + reason), 5, 60, 10);
+        if(rand(2) == 0, anim_perm_walls(target, tp), anim_perm_blades(target, tp)),
         run('shake at ' + floor(tp:0) + ' ' + floor(tp:1) + ' ' + floor(tp:2) + ' 25 0.45 55 2');
         display_title(target, 'title', format('#E76F51 ПРИГОВОР: БАН (' + t_str + ')'), 5, 55, 10);
-        display_title(target, 'subtitle', format('#FFFFFF ' + reason), 5, 55, 10)
-    );
-
-    loop(60, step = _;
-        schedule(step, _(outer(target), outer(step), outer(is_perm)) -> (
-            if(!target, return());
-            c = pos(target);
-            if(is_perm,
-                ang1 = step * 28;
-                ang2 = ang1 + 180;
-                r = 2.6 - (step / 60) * 2.1;
-                particle('soul_fire_flame', [c:0 + cos(ang1)*r, c:1 + 0.5, c:2 + sin(ang1)*r], 3, 0.05, 0.2, 0.05, 0.02);
-                particle('crimson_spore', [c:0 + cos(ang2)*r, c:1 + 1.2, c:2 + sin(ang2)*r], 6, 0.2, 0.4, 0.2, 0.05);
-                particle('ominous_spawning', [c:0, c:1 + 1.0, c:2], 5, 0.4, 0.5, 0.4, 0.04);
-                if(step % 15 == 0,
-                    spawn('lightning_bolt', [c:0 + cos(ang1)*2.5, c:1, c:2 + sin(ang1)*2.5], '{effect:1b}')
-                ),
-                ang = step * 20;
-                r = 1.8 - (step / 60) * 1.2;
-                particle('flame', [c:0 + cos(ang)*r, c:1 + 0.8, c:2 + sin(ang)*r], 2, 0.05, 0.1, 0.05, 0.01);
-                particle('smoke', [c:0, c:1 + 1.0, c:2], 4, 0.3, 0.4, 0.3, 0.02)
-            )
-        ))
+        display_title(target, 'subtitle', format('#FFFFFF ' + reason), 5, 55, 10);
+        if(rand(2) == 0, anim_ban_pillars(target, tp), anim_ban_spear(target, tp))
     );
 
     schedule(62, _(outer(target), outer(tname), outer(t_str), outer(reason), outer(is_perm)) -> (
@@ -271,11 +377,12 @@ execute_punishment(judge, target, cfg) -> (
                 particle('explosion_emitter', fc, 2, 0.5, 0.5, 0.5, 0);
                 particle('sonic_boom', [fc:0, fc:1 + 1.0, fc:2], 1, 0, 0, 0, 0);
                 sound('entity.warden.sonic_boom', fc, 2.0, 0.5, 'player');
-                sound('entity.dragon_fireball.explode', fc, 2.0, 0.5, 'player'),
+                sound('entity.dragon_fireball.explode', fc, 2.0, 0.5, 'player');
+                spawn_blood([fc:0, fc:1 + 1.0, fc:2], 2.5),
                 particle('explosion', [fc:0, fc:1 + 1.0, fc:2], 8, 0.4, 0.4, 0.4, 0.05);
-                sound('entity.generic.explode', fc, 1.5, 0.7, 'player')
-            );
-            spawn_blood_effect([fc:0, fc:1 + 0.8, fc:2], 2.0)
+                sound('entity.generic.explode', fc, 1.5, 0.7, 'player');
+                spawn_blood([fc:0, fc:1 + 1.0, fc:2], 1.6)
+            )
         );
         if(is_perm || t_str == 'perm',
             run('ban ' + tname + ' ' + reason),
