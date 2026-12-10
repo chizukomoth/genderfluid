@@ -17,7 +17,8 @@ __on_player_command(p, cmd) -> (
     action   = lower(parts:2);
     if(action != 'spawn' && action != 'shadow', return());
 
-    in_idx = index_of(map(parts, lower(_)), 'in');
+    // Ищем 'in' с помощью оператора ~ (возвращает индекс или null)
+    in_idx = map(parts, lower(_)) ~ 'in';
     if(in_idx != null && in_idx + 1 < length(parts),
         gm = lower(parts:(in_idx + 1));
         if(gm != 'creative', return());
@@ -27,7 +28,7 @@ __on_player_command(p, cmd) -> (
     t   = tick_time();
     key = n + ':' + lower(bot_name);
 
-
+    // Повторный ввод в течение 10с — подтверждение
     if(has(global_confirm, key) && global_confirm:key >= t,
         delete(global_confirm, key);
         global_allowed_bots:(lower(bot_name)) = t + 100;   // 5с на демоцию-чек
