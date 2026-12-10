@@ -144,7 +144,7 @@ __on_tick() -> (
 
                 cured = false;
                 if(dtype == 'dust_cough' && sky_light(c) > 13 && t % 60 == 0,
-                    end_t -= 80
+                    end_t = end_t - 80
                 );
                 if(dtype == 'altitude' && 140 > c:1,
                     cured = true;
