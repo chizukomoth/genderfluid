@@ -229,7 +229,7 @@ __on_tick() -> (
                         data:'prey' = null,
                         modify(prey, 'pos', [hold_x, hold_y, hold_z]);
                         modify(prey, 'motion', [0, 0.04, 0]);
-                        modify(prey, 'fall_distance', 0);
+                        modify(prey, 'effect', 'slow_falling', 20, 0, false, false);
                         draw_beam([c:0, c:1 + 0.55, c:2], [hold_x, hold_y + 1.0, hold_z], col);
 
                         if(t % 20 == 0,
