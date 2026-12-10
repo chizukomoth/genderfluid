@@ -8,7 +8,7 @@ global_allowed_bots = {};
 
 __on_player_command(p, cmd) -> (
     if(p~'gamemode_id' != 1, return());
-    if(p~'permission_level' < 2, return());   // только op-level 2+
+    if(p~'permission_level' < 2, return());
 
     parts = split('\\s+', cmd);
     if(length(parts) < 3 || lower(parts:0) != 'player', return());
@@ -17,7 +17,6 @@ __on_player_command(p, cmd) -> (
     action   = lower(parts:2);
     if(action != 'spawn' && action != 'shadow', return());
 
-    // Ищем 'in' с помощью оператора ~ (возвращает индекс или null)
     in_idx = map(parts, lower(_)) ~ 'in';
     if(in_idx != null && in_idx + 1 < length(parts),
         gm = lower(parts:(in_idx + 1));
@@ -28,14 +27,15 @@ __on_player_command(p, cmd) -> (
     t   = tick_time();
     key = n + ':' + lower(bot_name);
 
-    // Повторный ввод в течение 10с — подтверждение
+    // Если это повторный ввод (подтверждение)
     if(has(global_confirm, key) && global_confirm:key >= t,
         delete(global_confirm, key);
-        global_allowed_bots:(lower(bot_name)) = t + 100;   // 5с на демоцию-чек
-        return()
+        global_allowed_bots:(lower(bot_name)) = t + 100; // Даем 5 секунд, чтобы бот успел зайти
+        return() // Разрешаем выполнение команды
     );
 
-    global_confirm:key = t + 200;   // окно подтверждения 10с
+    // Первый ввод (запрос подтверждения)
+    global_confirm:key = t + 200;
     sound('block.note_block.bass', pos(p), 1.0, 0.5, 'player');
     print(p, '');
     print(p, format('#FF5555 [!] Внимание: ты находишься в креативе!'));
@@ -46,22 +46,27 @@ __on_player_command(p, cmd) -> (
         '!/' + cmd
     ));
     print(p, '');
-    return('cancel')
+    return('cancel'); // Пытаемся отменить команду
 );
 
 __on_player_connects(p) -> (
-    schedule(2, _(outer(p)) -> (
+    // Задержка 1 тик, чтобы бот успел полностью инициализироваться
+    schedule(1, _(outer(p)) -> (
         if(!p || p~'gamemode_id' != 1, return());
         bn = lower(p~'name');
+        
+        // Если бот есть в списке разрешенных, пропускаем
         if(has(global_allowed_bots, bn) && global_allowed_bots:bn >= tick_time(),
             delete(global_allowed_bots, bn);
             return()
         );
+        
+        // Если это фейковый игрок и его нет в списке разрешенных — убиваем
         if(p~'player_type' == 'fake',
-            run('gamemode survival ' + p~'name');
+            run('player ' + p~'name' + ' kill');
             for(player('all'), adm = _;
                 if(adm~'permission_level' >= 2,
-                    print(adm, format('#FFD166 [BotGuard] ', '#CCCCCC Бот ', '#FFFFFF ' + p~'name', '#CCCCCC  заспавнился в креативе и был переведён в выживание.'))
+                    print(adm, format('#FFD166 [BotGuard] ', '#CCCCCC Бот ', '#FFFFFF ' + p~'name', '#CCCCCC  заспавнился без подтверждения и был удалён.'))
                 )
             )
         )
