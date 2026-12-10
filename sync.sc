@@ -9,12 +9,19 @@ __config() -> {
     'arguments' -> {
         'file' -> {
             'type' -> 'string',
-            'suggest' -> ['rpg_sys.sc', 'vote.sc', 'sirost.sc']
+            // Передаем ИМЯ функции, которая вернет список
+            'suggest' -> 'suggest_files'
         }
     },
     'command_permission' -> 'ops'
 };
 
+// Эта функция возвращает список файлов для автодополнения
+suggest_files() -> (
+    ['rpg_sys.sc', 'vote.sc', 'sirost.sc']
+);
+
+// Список файлов для массового обновления
 global_default_scripts = ['rpg_sys.sc', 'vote.sc', 'sirost.sc'];
 
 refresh_repo() -> (
@@ -45,7 +52,7 @@ sync_all() -> (
     if(p, print(p, format('#FFD166 [AutoUpdate] Начинаю массовое обновление...')));
     
     schedule(2, _(pl) -> (
-        // ИСПРАВЛЕНО: используем лямбду _(f) -> ( ... ) для цикла
+        // Правильный цикл for: список и лямбда _(f) -> (...)
         for(global_default_scripts, _(f) -> (
             run('script download ' + f);
             
