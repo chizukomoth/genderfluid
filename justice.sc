@@ -18,6 +18,15 @@ __config() -> {
 global_judge_cfg = {};
 global_executing = {};
 
+spawn_blood_effect(pp, intensity) -> (
+    num_dust = round(15 * intensity);
+    num_block = round(10 * intensity);
+    num_crit = round(8 * intensity);
+    particle('dust', pp, num_dust, 0.5, 0.5, 0.5, 0.1, [1.0, 0.0, 0.0, 1.0]);
+    particle('block', pp, num_block, 0.6, 0.6, 0.6, 0.2, 'redstone_block');
+    particle('crit', pp, num_crit, 0.4, 0.4, 0.4, 0.15);
+);
+
 is_judge(p) -> (
     p && (p~'permission_level' >= 2 || query(p, 'has_scoreboard_tag', 'judge'))
 );
@@ -133,6 +142,7 @@ __on_player_uses_item(p, it, h) -> (
     display_title(p, 'actionbar', format(colors:m + ' Режим: ' + modes:m), 0, 35, 5);
     return('cancel')
 );
+
 enlighten_player(judge_op, target) -> (
     tname = target~'name';
     if(query(target, 'has_scoreboard_tag', 'judge'),
@@ -163,6 +173,7 @@ enlighten_player(judge_op, target) -> (
         spawn('lightning_bolt', c, '{effect:1b}');
         particle('flash', [c:0, c:1 + 1.0, c:2], 1, 0, 0, 0, 0);
         sound('entity.player.levelup', c, 1.5, 0.8, 'player');
+        spawn_blood_effect([c:0, c:1 + 0.5, c:2], 0.8);
         give_hammer_to(tname);
         give_book_to(tname);
         display_title(target, 'title', format('#FFD166 ВЫ ПОСВЯЩЕНЫ В СУДЬИ'), 10, 50, 15);
@@ -203,7 +214,9 @@ execute_punishment(judge, target, cfg) -> (
         sound('entity.generic.explode', tp, 1.2, 1.2, 'player');
         particle('cloud', [tp:0, tp:1 + 1.0, tp:2], 35, 0.5, 0.6, 0.5, 0.15);
         modify(target, 'motion', [0, 1.8, 0]);
+        spawn_blood_effect([tp:0, tp:1 + 1.0, tp:2], 1.2);
         schedule(10, _(outer(tname), outer(reason), outer(jname)) -> (
+            if(!tname, return());
             run('execute as ' + jname + ' run kick ' + tname + ' ' + reason)
         ));
         return()
@@ -263,7 +276,8 @@ execute_punishment(judge, target, cfg) -> (
                 sound('entity.dragon_fireball.explode', fc, 2.0, 0.5, 'player'),
                 particle('explosion', [fc:0, fc:1 + 1.0, fc:2], 8, 0.4, 0.4, 0.4, 0.05);
                 sound('entity.generic.explode', fc, 1.5, 0.7, 'player')
-            )
+            );
+            spawn_blood_effect([fc:0, fc:1 + 0.8, fc:2], 2.0)
         );
         if(is_perm || t_str == 'perm',
             run('execute as ' + jname + ' run ban ' + tname + ' ' + reason),
