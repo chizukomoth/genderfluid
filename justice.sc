@@ -12,7 +12,7 @@ __config() -> {
         'time_str' -> {'type' -> 'string', 'suggest' -> ['perm', '10m', '1h', '1d', '7d']},
         'reason' -> {'type' -> 'text'}
     },
-    'command_permission' -> _(p) -> (p~'permission_level' >= 2 || query(p, 'has_scoreboard_tag', 'judge'))
+    'command_permission' -> _() -> (pl = player(); !pl || pl~'permission_level' >= 2 || query(pl, 'has_scoreboard_tag', 'judge'))
 };
 
 global_judge_cfg = {};
