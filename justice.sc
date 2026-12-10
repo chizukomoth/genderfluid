@@ -12,11 +12,19 @@ __config() -> {
         'time_str' -> {'type' -> 'string', 'suggest' -> ['perm', '10m', '1h', '1d', '7d']},
         'reason' -> {'type' -> 'text'}
     },
-    'command_permission' -> 'all'
+    'command_permission' -> _(p) -> (p~'permission_level' >= 2 || query(p, 'has_scoreboard_tag', 'judge'))
 };
 
 global_judge_cfg = {};
 global_executing = {};
+
+is_judge(p) -> (
+    p && (p~'permission_level' >= 2 || query(p, 'has_scoreboard_tag', 'judge'))
+);
+
+is_hammer(it) -> (
+    it != null && it:2 != null && it:2:'components':'minecraft:custom_data':'justice_hammer' == 1
+);
 
 spawn_blood(pp, intensity) -> (
     cnt = max(1, floor(16 * intensity + 0.5));
@@ -48,10 +56,6 @@ spawn_blood(pp, intensity) -> (
     )
 );
 
-is_judge(p) -> (
-    p && (p~'permission_level' >= 2 || query(p, 'has_scoreboard_tag', 'judge'))
-);
-
 get_cfg(p) -> (
     n = p~'name';
     if(!has(global_judge_cfg, n),
@@ -73,7 +77,7 @@ give_hammer_to(nm) -> (
 
 give_guide_book() -> (
     p = player();
-    if(p, give_book_to(p~'name'))
+    if(is_judge(p), give_book_to(p~'name'))
 );
 
 give_tools() -> (
@@ -141,11 +145,28 @@ set_reason_only(reason) -> (
     sound('ui.button.click', pos(p), 0.7, 1.4, 'player');
     display_title(p, 'actionbar', format('#72EFDD Причина: ', '#FFFFFF ' + reason), 0, 25, 5)
 );
+__on_tick() -> (
+    if(tick_time() % 10 != 0, return());
+    for(player('all'), p = _;
+        if(!is_judge(p),
+            for(range(41), slot = _;
+                it = inventory_get(p, slot);
+                if(is_hammer(it),
+                    inventory_set(p, slot, 0);
+                    c = pos(p);
+                    l = p~'look';
+                    drop = spawn('item', [c:0 + l:0*0.8, c:1 + 1.2, c:2 + l:2*0.8], '{PickupDelay:40,Item:{id:"minecraft:mace",count:1,components:{"minecraft:custom_name":{"text":"Молот Правосудия","color":"#FFD166","italic":false},"minecraft:lore":[{"text":"ЛКМ по игроку — привести приговор в исполнение","color":"#AAAAAA","italic":false},{"text":"ПКМ — сменить режим (Варн / Мут / Кик / Бан / Пермач)","color":"#72EFDD","italic":false},{"text":"Shift + ПКМ — открыть настройку времени и причины","color":"#FFD166","italic":false}],"minecraft:enchantment_glint_override":true,"minecraft:custom_data":{"justice_hammer":1b}}}}');
+                    if(drop, modify(drop, 'motion', [l:0*0.3, 0.25, l:2*0.3]));
+                    sound('entity.item.break', c, 0.8, 0.7, 'player');
+                    display_title(p, 'actionbar', format('#FF5555 Молот Правосудия отвергает вас — нужен статус Судьи'), 0, 35, 5)
+                )
+            )
+        )
+    )
+);
 
 __on_player_uses_item(p, it, h) -> (
-    if(!it || !it:2, return());
-    cd = it:2:'components':'minecraft:custom_data';
-    if(!cd || cd:'justice_hammer' != 1, return());
+    if(!is_hammer(it), return());
     if(!is_judge(p),
         display_title(p, 'actionbar', format('#FF5555 Молот слишком тяжёл для простого смертного'), 0, 25, 5);
         return('cancel')
@@ -163,6 +184,7 @@ __on_player_uses_item(p, it, h) -> (
     display_title(p, 'actionbar', format(colors:m + ' Режим: ' + modes:m), 0, 35, 5);
     return('cancel')
 );
+
 enlighten_player(judge_op, target) -> (
     tname = target~'name';
     if(query(target, 'has_scoreboard_tag', 'judge'),
@@ -204,7 +226,6 @@ enlighten_player(judge_op, target) -> (
         run('tellraw @a ["",{"text":"[ПРАВОСУДИЕ] ","color":"#FFD166"},{"text":"Игрок ","color":"#CCCCCC"},{"text":"' + tname + '","color":"#FFFFFF"},{"text":" прошёл кровавое просвещение и стал новым Судьёй!","color":"#CCCCCC"}]')
     ))
 );
-
 anim_ban_pillars(target, tp) -> (
     cols = [];
     loop(6, i = _;
@@ -276,6 +297,7 @@ anim_perm_walls(target, tp) -> (
         if(w2 && !w2~'removed', modify(w2, 'remove'))
     ))
 );
+
 anim_perm_blades(target, tp) -> (
     blades = [];
     loop(4, i = _;
@@ -308,7 +330,6 @@ anim_perm_blades(target, tp) -> (
 
 execute_punishment(judge, target, cfg) -> (
     tname = target~'name';
-    jname = judge~'name';
     mode = cfg:'mode';
     t_str = cfg:'time';
     reason = cfg:'reason';
@@ -407,9 +428,14 @@ __on_player_attacks_entity(p, e) -> (
         return('cancel')
     );
 
-    if(cd:'justice_hammer' == 1,
+    if(is_hammer(it),
         if(!is_judge(p),
             display_title(p, 'actionbar', format('#FF5555 Вы не Судья'), 0, 25, 5);
+            return('cancel')
+        );
+        if(e~'permission_level' >= 2,
+            sound('block.anvil.land', pos(p), 0.7, 0.5, 'player');
+            display_title(p, 'actionbar', format('#FF5555 Нельзя применить Молот Правосудия против Оператора'), 0, 30, 5);
             return('cancel')
         );
         cfg = get_cfg(p);
