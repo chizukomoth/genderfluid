@@ -25,7 +25,7 @@ infect(ent) -> (
     uid = ent~'uuid';
     if(has(global_infected, uid), return());
     t = tick_time();
-    global_infected:uid = [ent, t + 400, t + 900, false]
+    global_infected:uid = [ent, t + 360, t + 960, false, pos(ent)]
 );
 
 sirost_splash(ent) -> (
@@ -82,6 +82,14 @@ __on_player_uses_item(p, it, h) -> (
     )
 );
 
+__on_player_jumps(p) -> (
+    uid = p~'uuid';
+    if(has(global_infected, uid) && global_infected:uid:3 && rand(4) == 0,
+        sound('block.bone_block.step', pos(p), 0.6, 0.7, 'player');
+        display_title(p, 'actionbar', format('#6E6E6E Колени хрустнули от сырости'), 0, 20, 5)
+    )
+);
+
 __on_player_finishes_using_item(p, it, h) -> (
     if(it != null && (it:0 == 'milk_bucket' || it:0 == 'mushroom_stew' || it:0 == 'rabbit_stew' || it:0 == 'suspicious_stew'),
         uid = p~'uuid';
@@ -103,16 +111,24 @@ __on_tick() -> (
         reveal_t = data:1;
         end_t = data:2;
         shown = data:3;
+        last_pos = data:4;
         if(!ent || ent~'removed' || 0 >= ent~'health' || t >= end_t || ent~'dimension' == 'the_nether',
             if(ent && !ent~'removed' && ent~'type' == 'player' && shown,
-                msg = if(ent~'dimension' == 'the_nether', '#FFD166 Сухой жар Незера мгновенно высушил сырость', '#888888 Иммунитет поборол сырость');
+                msg = if(ent~'dimension' == 'the_nether', '#FFD166 Сухой жар Незера высушил сырость', '#888888 Иммунитет поборол сырость');
                 display_title(ent, 'actionbar', format(msg), 0, 30, 5)
             );
             delete(global_infected, uid),
             c = pos(ent);
+            warm_blk = first(rect(floor(c:0), floor(c:1), floor(c:2), 2, 1, 2), (block(_) == 'campfire' || block(_) == 'soul_campfire' || block(_) == 'furnace' || block(_) == 'blast_furnace') && block_state(_, 'lit') == 'true');
+            if(warm_blk,
+                end_t -= 100;
+                particle('cloud', [c:0, c:1 + 1.0, c:2], 4, 0.25, 0.4, 0.25, 0.02);
+                if(ent~'type' == 'player' && rand(2) == 0,
+                    display_title(ent, 'actionbar', format('#FFD166 Тепло огня прогоняет сырость...'), 0, 20, 5)
+                )
+            );
             if(weather() != 'clear' && sky_light(c) > 10 && rand(3) == 0,
-                end_t += 40;
-                global_infected:uid = [ent, reveal_t, end_t, shown]
+                end_t += 40
             );
             if(t % 60 == 0,
                 for(entity_area('living', c, [1.5, 1.5, 1.5]), near = _;
@@ -123,23 +139,36 @@ __on_tick() -> (
             );
             if(t >= reveal_t,
                 if(!shown,
-                    global_infected:uid = [ent, reveal_t, end_t, true];
+                    shown = true;
                     if(ent~'type' == 'player',
                         display_title(ent, 'actionbar', format('#7A7D82 От сырости слегка запершило в горле...'), 0, 35, 5)
                     )
                 );
                 particle('ash', [c:0, c:1 + 1.1, c:2], 3, 0.25, 0.35, 0.25, 0.005);
+                moved = sqrt((c:0 - last_pos:0)^2 + (c:2 - last_pos:2)^2);
+                if(0.1 > moved && t % 80 == 0 && rand(4) == 0,
+                    bp = [floor(c:0), floor(c:1), floor(c:2)];
+                    under = str(block([bp:0, bp:1 - 1, bp:2]));
+                    if(air(bp) && (under == 'dirt' || under == 'grass_block' || under == 'stone' || under == 'deepslate' || under == 'cobblestone'),
+                        mush = if(rand(2) == 0, 'brown_mushroom', 'red_mushroom');
+                        set(bp, mush);
+                        sound('block.fungus.place', bp, 0.5, 1.1, 'player')
+                    )
+                );
                 if(t % 100 == 0,
-                    sound('entity.player.hurt', c, 0.15, 0.6, 'player');
+                    sound('entity.panda.sneeze', c, 0.45, 0.85, 'player');
+                    particle('ash', [c:0, c:1 + 1.4, c:2], 8, 0.2, 0.2, 0.2, 0.04);
                     modify(ent, 'effect', 'mining_fatigue', 40, 0, false, false);
                     if(ent~'type' == 'player',
-                        modify(ent, 'pitch', ent~'pitch' + 4);
+                        modify(ent, 'pitch', ent~'pitch' + 6);
+                        modify(ent, 'motion', [ent~'motion':0, 0.18, ent~'motion':2]);
                         if(rand(2) == 0,
-                            display_title(ent, 'actionbar', format('#6E6E6E Лёгкий озноб от сырости'), 0, 25, 5)
+                            display_title(ent, 'actionbar', format('#6E6E6E Апчхи! Лёгкий озноб от сырости'), 0, 25, 5)
                         )
                     )
                 )
-            )
+            );
+            global_infected:uid = [ent, reveal_t, end_t, shown, c]
         )
     )
 );
