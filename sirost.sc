@@ -121,14 +121,14 @@ __on_tick() -> (
             c = pos(ent);
             warm_blk = first(rect(floor(c:0), floor(c:1), floor(c:2), 2, 1, 2), (block(_) == 'campfire' || block(_) == 'soul_campfire' || block(_) == 'furnace' || block(_) == 'blast_furnace') && block_state(_, 'lit') == 'true');
             if(warm_blk,
-                end_t -= 100;
+                end_t = end_t - 100;
                 particle('cloud', [c:0, c:1 + 1.0, c:2], 4, 0.25, 0.4, 0.25, 0.02);
                 if(ent~'type' == 'player' && rand(2) == 0,
                     display_title(ent, 'actionbar', format('#FFD166 Тепло огня прогоняет сырость...'), 0, 20, 5)
                 )
             );
             if(weather() != 'clear' && sky_light(c) > 10 && rand(3) == 0,
-                end_t += 40
+                end_t = end_t + 40
             );
             if(t % 60 == 0,
                 for(entity_area('living', c, [1.5, 1.5, 1.5]), near = _;
