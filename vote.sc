@@ -87,7 +87,7 @@ broadcast_poll(added_info) -> (
     );
     cnt_opts = length(opts);
     if(cnt_opts == 0,
-        schedule(6, _(outer(vid), outer(is_open)) ->
+        schedule(6, _(outer(vid), outer(is_open)) -> (
             if(global_vote != null && global_vote:'id' == vid,
                 for(player('all'), pl = _;
                     print(pl, format('#777777   Вариантов пока нет — предложи первый'));
@@ -96,11 +96,11 @@ broadcast_poll(added_info) -> (
                     print(pl, '')
                 )
             )
-        ),
+        )),
         loop(cnt_opts, i = _;
             idx = i + 1;
             opt_txt = opts:i;
-            schedule(idx * 5, _(outer(vid), outer(idx), outer(opt_txt)) ->
+            schedule(idx * 5, _(outer(vid), outer(idx), outer(opt_txt)) -> (
                 if(global_vote != null && global_vote:'id' == vid,
                     for(player('all'), pl = _;
                         sound('block.note_block.hat', pos(pl), 0.4, 1.0 + idx * 0.08, 'player');
@@ -112,9 +112,9 @@ broadcast_poll(added_info) -> (
                         ))
                     )
                 )
-            )
+            ))
         );
-        schedule((cnt_opts + 1) * 5, _(outer(vid), outer(is_open), outer(cnt_opts)) ->
+        schedule((cnt_opts + 1) * 5, _(outer(vid), outer(is_open), outer(cnt_opts)) -> (
             if(global_vote != null && global_vote:'id' == vid,
                 for(player('all'), pl = _;
                     print(pl, '');
@@ -125,7 +125,7 @@ broadcast_poll(added_info) -> (
                     print(pl, '')
                 )
             )
-        )
+        ))
     )
 );
 add_option(opt_text) -> (
@@ -225,7 +225,12 @@ finish_vote() -> (
         print(pl, '')
     );
     if(length(opts) == 0,
-        schedule(10, _() -> for(player('all'), print(_, format('#777777   Ни один вариант не был предложен.')), print(_, ''))),
+        schedule(10, _() -> (
+            for(player('all'), pl = _;
+                print(pl, format('#777777   Ни один вариант не был предложен.'));
+                print(pl, '')
+            )
+        )),
         sorted = sort_key(map(range(length(opts)), [counts:_, opts:_]), _:0);
         n_res = length(sorted);
         loop(n_res, step = _;
@@ -234,8 +239,8 @@ finish_vote() -> (
             opt_name = item:1;
             is_last = (step == n_res - 1);
             delay = (step + 1) * 12 + (if(is_last && n_res > 1, 10, 0));
-            schedule(delay, _(outer(cnt), outer(opt_name), outer(total), outer(max_cnt), outer(is_last)) ->
-                pct = if(total > 0, round(cnt * 100 / total), 0);
+            schedule(delay, _(outer(cnt), outer(opt_name), outer(total), outer(max_cnt), outer(is_last)) -> (
+                pct = if(total > 0, floor(cnt * 100 / total + 0.5), 0);
                 bars = floor(pct / 10);
                 is_win = (total > 0 && cnt == max_cnt);
                 for(player('all'), pl = _;
@@ -251,7 +256,7 @@ finish_vote() -> (
                     ));
                     if(is_last, print(pl, ''))
                 )
-            )
+            ))
         )
     )
 );
