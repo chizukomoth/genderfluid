@@ -19,12 +19,12 @@ global_judge_cfg = {};
 global_executing = {};
 
 spawn_blood_effect(pp, intensity) -> (
-    num_dust = round(15 * intensity);
-    num_block = round(10 * intensity);
-    num_crit = round(8 * intensity);
-    particle('dust', pp, num_dust, 0.5, 0.5, 0.5, 0.1, [1.0, 0.0, 0.0, 1.0]);
-    particle('block', pp, num_block, 0.6, 0.6, 0.6, 0.2, 'redstone_block');
-    particle('crit', pp, num_crit, 0.4, 0.4, 0.4, 0.15);
+    num_dust = max(1, floor(15 * intensity + 0.5));
+    num_block = max(1, floor(10 * intensity + 0.5));
+    num_crit = max(1, floor(8 * intensity + 0.5));
+    particle('dust{color:[1.0,0.0,0.0],scale:1.2}', pp, num_dust, 0.4, 0.5, 0.4, 0.05);
+    particle('block{block_state:"minecraft:redstone_block"}', pp, num_block, 0.4, 0.5, 0.4, 0.1);
+    particle('crit', pp, num_crit, 0.4, 0.4, 0.4, 0.15)
 );
 
 is_judge(p) -> (
@@ -142,7 +142,6 @@ __on_player_uses_item(p, it, h) -> (
     display_title(p, 'actionbar', format(colors:m + ' Режим: ' + modes:m), 0, 35, 5);
     return('cancel')
 );
-
 enlighten_player(judge_op, target) -> (
     tname = target~'name';
     if(query(target, 'has_scoreboard_tag', 'judge'),
@@ -195,7 +194,7 @@ execute_punishment(judge, target, cfg) -> (
         particle('flame', [tp:0, tp:1 + 1.0, tp:2], 20, 0.4, 0.5, 0.4, 0.05);
         display_title(target, 'title', format('#FFD166 ПРЕДУПРЕЖДЕНИЕ'), 5, 45, 10);
         display_title(target, 'subtitle', format('#FFFFFF ' + reason), 5, 45, 10);
-        run('execute as ' + jname + ' run warn ' + tname + ' ' + reason);
+        run('warn ' + tname + ' ' + reason);
         return()
     );
 
@@ -205,7 +204,7 @@ execute_punishment(judge, target, cfg) -> (
         particle('squid_ink', [tp:0, tp:1 + 1.4, tp:2], 25, 0.3, 0.3, 0.3, 0.03);
         display_title(target, 'title', format('#90E0EF ВАМ ВЫДАН МУТ (' + t_str + ')'), 5, 45, 10);
         display_title(target, 'subtitle', format('#FFFFFF ' + reason), 5, 45, 10);
-        run('execute as ' + jname + ' run mute ' + tname + ' ' + t_str + ' ' + reason);
+        run('mute ' + tname + ' ' + t_str + ' ' + reason);
         return()
     );
 
@@ -215,9 +214,8 @@ execute_punishment(judge, target, cfg) -> (
         particle('cloud', [tp:0, tp:1 + 1.0, tp:2], 35, 0.5, 0.6, 0.5, 0.15);
         modify(target, 'motion', [0, 1.8, 0]);
         spawn_blood_effect([tp:0, tp:1 + 1.0, tp:2], 1.2);
-        schedule(10, _(outer(tname), outer(reason), outer(jname)) -> (
-            if(!tname, return());
-            run('execute as ' + jname + ' run kick ' + tname + ' ' + reason)
+        schedule(10, _(outer(tname)) -> (
+            run('kick ' + tname)
         ));
         return()
     );
@@ -264,7 +262,7 @@ execute_punishment(judge, target, cfg) -> (
         ))
     );
 
-    schedule(62, _(outer(target), outer(tname), outer(jname), outer(t_str), outer(reason), outer(is_perm)) -> (
+    schedule(62, _(outer(target), outer(tname), outer(t_str), outer(reason), outer(is_perm)) -> (
         delete(global_executing, tname);
         if(target,
             fc = pos(target);
@@ -280,8 +278,8 @@ execute_punishment(judge, target, cfg) -> (
             spawn_blood_effect([fc:0, fc:1 + 0.8, fc:2], 2.0)
         );
         if(is_perm || t_str == 'perm',
-            run('execute as ' + jname + ' run ban ' + tname + ' ' + reason),
-            run('execute as ' + jname + ' run ban ' + tname + ' ' + t_str + ' ' + reason)
+            run('ban ' + tname + ' ' + reason),
+            run('ban ' + tname + ' ' + t_str + ' ' + reason)
         )
     ))
 );
