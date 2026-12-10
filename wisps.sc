@@ -214,7 +214,7 @@ __on_tick() -> (
                         data:'grab_t' = t;
                         sound('entity.warden.sonic_boom', c, 0.9, 1.5, 'player');
                         if(prey~'type' == 'player',
-                            display_title(prey, 'actionbar', format('#FF2A55 Васп схватил вас своим лучом!'), 0, 35, 5)
+                            
                         )
                     )
                 );
