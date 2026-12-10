@@ -19,6 +19,11 @@ __config() -> {
 
 global_spirits = {};
 
+is_free(p) -> (
+    b = str(block(p));
+    b == 'air' || b == 'cave_air' || b == 'void_air' || b == 'light' || b == 'short_grass' || b == 'tall_grass' || b == 'fern'
+);
+
 get_preset_rgb(name) -> (
     nm = lower(name);
     if(nm == 'yellow', [1.0, 0.85, 0.05],
@@ -40,7 +45,7 @@ set_spirit_light(uid, new_pos) -> (
     if(old_l != null && old_l != np,
         if(block(old_l) == 'light', set(old_l, 'air'))
     );
-    if(air(np),
+    if(air(np) || block(np) == 'light',
         set(np, 'light[level=14]');
         data:'light' = np,
         data:'light' = null
@@ -70,7 +75,7 @@ spawn_spirit(kind, p_pos, r, g, b) -> (
         'light' -> null,
         'vel' -> [0.0, 0.0, 0.0],
         'phase' -> rand(360),
-        'goal' -> [p_pos:0, p_pos:1, p_pos:2]
+        'goal' -> [p_pos:0 + (rand(8.0) - 4.0), p_pos:1 + 0.5, p_pos:2 + (rand(8.0) - 4.0)]
     };
     set_spirit_light(uid, p_pos);
     sound(if(kind == 'wasp', 'entity.warden.emerge', 'entity.allay.ambient'), p_pos, 1.0, if(kind == 'wasp', 0.6, 1.4), 'player');
@@ -242,7 +247,7 @@ steer_move(ent, data, target_pos, max_spd, turn_rate) -> (
     ny = c:1 + vy;
     nz = c:2 + vz;
 
-    if(!air([nx, ny + 0.4, nz]),
+    if(!is_free([nx, ny + 0.4, nz]),
         vx = -vx * 0.6;
         vz = -vz * 0.6;
         vy = 0.08;
@@ -251,7 +256,7 @@ steer_move(ent, data, target_pos, max_spd, turn_rate) -> (
         nz = c:2 + vz
     );
     data:'vel' = [vx, vy, vz];
-    if(air([nx, ny, nz]), modify(ent, 'pos', [nx, ny, nz]))
+    if(is_free([nx, ny, nz]), modify(ent, 'pos', [nx, ny, nz]))
 );
 __on_tick() -> (
     t = tick_time();
@@ -308,11 +313,11 @@ __on_tick() -> (
                         if(t % 70 == 0 || 1.2 > dist_g,
                             gx = c:0 + (rand(12.0) - 6.0);
                             gz = c:2 + (rand(12.0) - 6.0);
-                            gy = top('motion', floor(gx), floor(c:1) + 6, floor(gz)) + 1.4 + rand(1.2);
+                            gy = top('motion', floor(gx), floor(gz)) + 1.4 + rand(1.2);
                             data:'goal' = [gx, gy, gz]
                         );
                         wave_pos = [gp:0 + sin(t * 4 + ph)*1.2, gp:1 + sin(t * 5 + ph)*0.45, gp:2 + cos(t * 4 + ph)*1.2];
-                        steer_move(ent, data, wave_pos, 0.13, 0.08)
+                        steer_move(ent, data, wave_pos, 0.15, 0.09)
                     )
                 ),
                 state = data:'ai_state';
@@ -409,10 +414,10 @@ __on_tick() -> (
                     if(t % 50 == 0 || 1.2 > dist_g,
                         gx = c:0 + (rand(14.0) - 7.0);
                         gz = c:2 + (rand(14.0) - 7.0);
-                        gy = top('motion', floor(gx), floor(c:1) + 6, floor(gz)) + 1.5;
+                        gy = top('motion', floor(gx), floor(gz)) + 1.5;
                         data:'goal' = [gx, gy, gz]
                     );
-                    steer_move(ent, data, gp, 0.12, 0.1)
+                    steer_move(ent, data, gp, 0.13, 0.1)
                 )
             )
         )
@@ -446,7 +451,7 @@ __on_player_interacts_with_entity(p, e, h) -> (
             particle('heart', [c:0, c:1 + 1.0, c:2], 10, 0.4, 0.4, 0.4, 0.03);
             sound('entity.allay.item_given', c, 1.0, 1.3, 'player');
             modify(p, 'effect', 'regeneration', 100, 1, false, false);
-            display_title(p, 'actionbar', format('#72EFDD Висп полюбил вас и теперь следует рядом!'), 0, 35, 5),
+            display_title(p, 'actionbar', format('#72EFDD Висп теперь следует за вами!'), 0, 35, 5),
             particle('heart', [c:0, c:1 + 0.9, c:2], 4, 0.3, 0.3, 0.3, 0.02);
             sound('entity.allay.ambient', c, 1.0, 1.5, 'player');
             modify(p, 'effect', 'regeneration', 60, 0, false, false)
