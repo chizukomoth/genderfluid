@@ -9,14 +9,14 @@ __config() -> {
     'arguments' -> {
         'file' -> {
             'type' -> 'string',
-            // Автодополнение берет реальные файлы из папки scripts
-            'suggest' -> _() -> list_files('scripts') 
+            // ВАЖНО: Здесь должен быть строго список (list), а не функция
+            'suggest' -> ['rpg_sys.sc', 'vote.sc', 'sirost.sc']
         }
     },
     'command_permission' -> 'ops'
 };
 
-// Список файлов для массового обновления (можешь добавить свои)
+// Список файлов для массового обновления
 global_default_scripts = ['rpg_sys.sc', 'vote.sc', 'sirost.sc'];
 
 refresh_repo() -> (
