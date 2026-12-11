@@ -236,7 +236,7 @@ __on_tick() -> (
                 modify(grabbed_p, 'effect', 'slowness', 20, 5, false, false);
                 modify(grabbed_p, 'effect', 'darkness', 20, 0, false, false);
                 modify(grabbed_p, 'effect', 'resistance', 20, 4, false, false);
-                modify(grabbed_p, 'effect', 'slow_falling', 20, 0, false, false);
+           
                 
                 if(dist > 3.5,
                     modify(grabbed_p, 'motion', [dx/dist * 0.5, dy/dist * 0.4, dz/dist * 0.5]);
