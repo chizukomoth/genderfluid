@@ -54,8 +54,8 @@ clear_spirit_light(data) -> (
 );
 
 spawn_spirit(kind, p_pos, r, g, b) -> (
-    // Используем невидимый armor_stand вместо interaction для плавного полета
-    ent = spawn('armor_stand', p_pos, '{Invisible:1b,Invulnerable:1b,NoGravity:1b,Small:1b,ShowArms:0b,NoBasePlate:1b,DisabledSlots:4144959}');
+    // Используем векса: он идеально летает и не застревает
+    ent = spawn('vex', p_pos, '{NoAI:1b,Silent:1b,Invisible:1b,NoGravity:1b,Invulnerable:1b}');
     if(!ent, return(null));
     uid = ent~'uuid';
     global_spirits:uid = {
@@ -324,7 +324,9 @@ tick_wisp(ent, data, c, t) -> (
     if(t % 60 == 0 || 1.6 > dist_g,
         gx = c:0 + (rand(16.0) - 8.0);
         gz = c:2 + (rand(16.0) - 8.0);
-        gy = top('motion', floor(gx), 0, floor(gz)) + 1.6 + rand(1.8);
+        gy = top('motion', floor(gx), 0, floor(gz));
+        if(!gy, gy = c:1);
+        gy = gy + 1.6 + rand(1.8);
         data:'goal' = [gx, gy, gz];
         gp = data:'goal'
     );
@@ -354,28 +356,33 @@ tick_wasp(ent, data, c, col, t) -> (
             return()
         );
         pp = pos(prey);
+        if(!pp, data:'prey'=null; data:'ai_state'='idle'; return());
+        
         aim = data:'aim_pos';
         aim = [aim:0 * 0.65 + pp:0 * 0.35, aim:1 * 0.65 + (pp:1 + 0.9) * 0.35, aim:2 * 0.65 + pp:2 * 0.35];
         data:'aim_pos' = aim;
         draw_beam([c:0, c:1 + 0.58, c:2], aim, col, true);
         
-        // Ускорено преследование цели
-        steer_move(ent, data, [pp:0, pp:1 + 1.0, pp:2], 0.6, 0.2);
+        // АГРЕССИВНЫЙ РЫВОК К ИГРОКУ
+        steer_move(ent, data, [pp:0, pp:1 + 1.0, pp:2], 1.2, 0.4);
         
-        if(t % 3 == 0, sound('block.note_block.hat', c, 0.9, 0.8 + (12 - (data:'ai_timer' - t)) * 0.1, 'player'));
+        if(t % 3 == 0 && t < data:'ai_timer', sound('block.note_block.hat', c, 0.9, 0.8 + (12 - (data:'ai_timer' - t)) * 0.1, 'player'));
 
         if(t >= data:'ai_timer',
             c_now = pos(ent);
             hit_dist = sqrt((pp:0 - c_now:0)^2 + ((pp:1 + 0.9) - c_now:1)^2 + (pp:2 - c_now:2)^2);
-            if(3.0 >= hit_dist,
-                // Убрана запятая, из-за которой фаза захвата сразу сбрасывалась
+            if(4.0 >= hit_dist, // Огромный радиус захвата
                 data:'ai_state' = 'grabbing';
-                data:'ai_timer' = t + 60;
+                data:'ai_timer' = t + 60; // Держит 3 секунды
                 sound('entity.warden.sonic_boom', c, 0.9, 1.5, 'player');
                 draw_beam([c:0, c:1 + 0.58, c:2], aim, col, false);
                 particle('electric_spark', aim, 20, 0.3, 0.3, 0.3, 0.2);
                 sound('block.fire.extinguish', aim, 0.9, 1.4, 'player');
-                data:'dart_vel' = [-(aim:0 - c:0) * 0.4, 0.2, -(aim:2 - c:2) * 0.4];
+            ,
+                data:'ai_state' = 'cooldown';
+                data:'ai_timer' = t + 32;
+                data:'prey' = null;
+                sound('block.fire.extinguish', c, 0.9, 0.8, 'player');
             )
         );
         return()
@@ -383,34 +390,43 @@ tick_wasp(ent, data, c, col, t) -> (
 
     if(state == 'grabbing' && prey,
         pp = pos(prey);
+        if(!pp, data:'prey'=null; data:'ai_state'='idle'; return());
+        
         dx = c:0 - pp:0;
         dy = (c:1 + 1.0) - pp:1;
         dz = c:2 - pp:2;
         dist = max(0.1, sqrt(dx^2 + dy^2 + dz^2));
         
-        if(dist > 7.5 || t >= data:'ai_timer',
+        if(dist > 8.0 || t >= data:'ai_timer',
             data:'prey' = null;
             data:'ai_state' = 'cooldown';
             data:'ai_timer' = t + 32;
         ,
-            // Физическое притягивание игрока к осе
-            modify(prey, 'pos', [pp:0 + dx/dist * 0.3, pp:1 + dy/dist * 0.2, pp:2 + dz/dist * 0.3]);
-            modify(prey, 'motion', [0, 0.1, 0]);
+            // ЖЕСТКОЕ ПРИТЯГИВАНИЕ ЧЕРЕЗ ПОЗИЦИЮ И ЛЕВИТАЦИЮ
+            modify(prey, 'pos', [pp:0 + dx/dist * 0.6, pp:1 + dy/dist * 0.4, pp:2 + dz/dist * 0.6]);
+            modify(prey, 'motion', [dx/dist * 0.4, 0.1, dz/dist * 0.4]);
+            modify(prey, 'effect', 'levitation', 10, 0, false, false);
             modify(prey, 'effect', 'slow_falling', 20, 0, false, false);
+            
             draw_beam([c:0, c:1 + 0.58, c:2], [pp:0, pp:1 + 1.0, pp:2], col, false);
+
+            // Оса зависает на месте
+            data:'vel' = [0.0, 0.0, 0.0];
+            modify(ent, 'pos', [c:0, c:1 + sin(t * 10) * 0.05, c:2]);
 
             if(t % 20 == 0,
                 spawn_hit_particles(prey, pp);
-                modify(prey, 'health', prey~'health' - 4.5)
-            )
+                modify(prey, 'health', prey~'health' - 4.5);
+                sound('entity.player.hurt', pp, 1.0, 0.8, 'player');
+            );
         );
         return()
     );
 
     if(t % 30 == 0, sound('entity.bee.loop_aggressive', c, 0.4, 0.5, 'player'));
-    cand = first(entity_area('living', c, [10.0, 8.0, 10.0]), // Увеличен радиус обнаружения
+    cand = first(entity_area('living', c, [10.0, 8.0, 10.0]),
         et = _~'type';
-        et != 'interaction' && et != 'armor_stand' && !(et == 'player' && (_~'gamemode_id' == 1 || _~'gamemode_id' == 3))
+        et != 'interaction' && et != 'armor_stand' && et != 'vex' && !(et == 'player' && (_~'gamemode_id' == 1 || _~'gamemode_id' == 3))
     );
     if(cand,
         data:'prey' = cand;
@@ -425,7 +441,7 @@ tick_wasp(ent, data, c, col, t) -> (
 
     near_target = first(entity_area('living', c, [14, 7, 14]),
         et = _~'type';
-        et != 'interaction' && et != 'armor_stand' && !(et == 'player' && (_~'gamemode_id' == 1 || _~'gamemode_id' == 3))
+        et != 'interaction' && et != 'armor_stand' && et != 'vex' && !(et == 'player' && (_~'gamemode_id' == 1 || _~'gamemode_id' == 3))
     );
     if(near_target,
         ntp = pos(near_target);
@@ -438,7 +454,9 @@ tick_wasp(ent, data, c, col, t) -> (
     if(t % 45 == 0 || 1.5 > dist_g,
         gx = c:0 + (rand(16.0) - 8.0);
         gz = c:2 + (rand(16.0) - 8.0);
-        gy = top('motion', floor(gx), 0, floor(gz)) + 1.6;
+        gy = top('motion', floor(gx), 0, floor(gz));
+        if(!gy, gy = c:1);
+        gy = gy + 1.6;
         data:'goal' = [gx, gy, gz];
         gp = data:'goal'
     );
