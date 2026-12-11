@@ -2,10 +2,18 @@ __config() -> {
     'scope' -> 'global',
     'stay_loaded' -> true,
     'commands' -> {
-        'radius <r>' -> 'cmd_radius'
+        '' -> 'cmd_info',
+        'radius <r>' -> 'cmd_radius',
+        'hunger <h>' -> 'cmd_hunger',
+        'max_hunger <h>' -> 'cmd_max_hunger',
+        'mouth' -> 'cmd_set_mouth',
+        'toggle' -> 'cmd_toggle',
+        'pull <speed>' -> 'cmd_pull'
     },
     'arguments' -> {
-        'r' -> {'type' -> 'int', 'min' -> 5, 'max' -> 150}
+        'r' -> {'type' -> 'int', 'min' -> 5, 'max' -> 200},
+        'h' -> {'type' -> 'int', 'min' -> 0, 'max' -> 10000},
+        'speed' -> {'type' -> 'float', 'min' -> 0.1, 'max' -> 5.0}
     },
     'command_permission' -> 'ops'
 };
@@ -13,19 +21,66 @@ __config() -> {
 global_cfg = {
     'hunger' -> 100,
     'max_hunger' -> 100,
-    'radius' -> 8,
-    'mouth' -> [-804.22, 92.72, 480.08]
+    'radius' -> 22,
+    'mouth' -> [-804.22, 92.72, 480.08],
+    'pull_speed' -> 0.6,
+    'decay' -> true
 };
 global_grab = {'name' -> null, 'timer' -> 0};
 global_last_sound = 0;
 
+// --- КОМАНДЫ ---
+cmd_info() -> (
+    p = player();
+    if(!p, return());
+    print(p, format('#55FFFF === СКАЛК-МОНСТР ==='));
+    print(p, format('#AAAAAA Голод: ', if(global_cfg:'hunger' < 20, '#FF5555 ', '#55FF55 ') + global_cfg:'hunger' + ' / ' + global_cfg:'max_hunger'));
+    print(p, format('#AAAAAA Радиус: ', '#FFFFFF ' + global_cfg:'radius'));
+    print(p, format('#AAAAAA Пасть (X Y Z): ', '#FFFFFF ' + global_cfg:'mouth'));
+    print(p, format('#AAAAAA Скорость притяжения: ', '#FFFFFF ' + global_cfg:'pull_speed'));
+    print(p, format('#AAAAAA Уменьшение голода: ', if(global_cfg:'decay', '#55FF55 ВКЛ', '#FF5555 ВЫКЛ')));
+);
+
 cmd_radius(r) -> (
     p = player();
     global_cfg:'radius' = r;
-    if(p, print(p, format('#55FFFF [Скалк] Радиус установлен на ', '#FFFFFF ' + r)))
+    if(p, print(p, format('#55FFFF Радиус установлен на ', '#FFFFFF ' + r)))
 );
 
-// Отрисовка щупалец
+cmd_hunger(h) -> (
+    p = player();
+    global_cfg:'hunger' = h;
+    if(p, print(p, format('#55FFFF Голод установлен на ', '#FFFFFF ' + h)))
+);
+
+cmd_max_hunger(h) -> (
+    p = player();
+    global_cfg:'max_hunger' = h;
+    if(global_cfg:'hunger' > h, global_cfg:'hunger' = h);
+    if(p, print(p, format('#55FFFF Макс. голод установлен на ', '#FFFFFF ' + h)))
+);
+
+cmd_set_mouth() -> (
+    p = player();
+    if(p, 
+        global_cfg:'mouth' = pos(p);
+        print(p, format('#55FFFF Пасть монстра перемещена на ', '#FFFFFF ' + global_cfg:'mouth'))
+    )
+);
+
+cmd_toggle() -> (
+    p = player();
+    global_cfg:'decay' = !global_cfg:'decay';
+    if(p, print(p, format('#55FFFF Уменьшение голода: ', if(global_cfg:'decay', '#55FF55 ВКЛ', '#FF5555 ВЫКЛ'))))
+);
+
+cmd_pull(speed) -> (
+    p = player();
+    global_cfg:'pull_speed' = speed;
+    if(p, print(p, format('#55FFFF Скорость притяжения: ', '#FFFFFF ' + speed)))
+);
+
+// --- ВИЗУАЛ ---
 draw_tentacles(p1, p2, t, offset) -> (
     dx = p2:0 - p1:0;
     dy = p2:1 - p1:1;
@@ -46,21 +101,23 @@ draw_tentacles(p1, p2, t, offset) -> (
     )
 );
 
+// --- ОСНОВНОЙ ЦИКЛ ---
 __on_tick() -> (
     t = tick_time();
     mouth = global_cfg:'mouth';
     radius = global_cfg:'radius';
     
-    // Голод уменьшается
-    if(t % 20 == 0, global_cfg:'hunger' = max(0, global_cfg:'hunger' - 1));
+    if(global_cfg:'decay' && t % 20 == 0,
+        global_cfg:'hunger' = max(0, global_cfg:'hunger' - 1);
+    );
 
-    // Просьбы о еде (Синий текст в Actionbar)
+    // Просьбы о еде
     if(global_cfg:'hunger' < 40 && t % 20 == 0,
         players_near = entity_area('player', mouth, [radius, 30, radius]);
         for(players_near,
             nm = _~'name';
             if(nm == 'shlapagalovy' || rand(3) == 0,
-                txt = if(rand(2) == 0, '#55FFFF [Скалк-Монстр] Голод...', '#55FFFF [Скалк-Монстр] Дай... мне... еды...');
+                txt = if(rand(2) == 0, '#55FFFF [Скалк] Голод...', '#55FFFF [Скалк] Дай... мне... еды...');
                 display_title(_, 'actionbar', format(txt), 0, 40, 5)
             )
         )
@@ -94,7 +151,7 @@ __on_tick() -> (
                                     sound('entity.witch.laugh', epos, 1, 0.5);
                                 )
                             ,
-                                pull_str = 0.3 + rand(0.4);
+                                pull_str = global_cfg:'pull_speed' + rand(0.4);
                                 modify(e, 'motion', [dx/dist * pull_str, dy/dist * pull_str, dz/dist * pull_str]);
                                 if(rand(5) == 0, particle('sculk_charge_pop', epos, 1, 0.2, 0.2, 0.2, 0));
                             )
@@ -105,7 +162,7 @@ __on_tick() -> (
         )
     );
 
-       // Странные дергания
+    // Странные дергания (ИСПРАВЛЕНА ОШИБКА ПАРТИКЛА)
     if(t % 40 == 0 && rand(100) < 15,
         sound('minecraft:entity.warden.ambient', mouth, 2.0, 0.5);
         particle('sculk_soul', mouth, 20, 2, 2, 2, 0.1);
@@ -114,7 +171,7 @@ __on_tick() -> (
         );
     );
 
-    // Захват игрока щупальцами при сильном голоде
+    // Захват игрока
     if(global_cfg:'hunger' < 20,
         grabbed_name = global_grab:'name';
         if(!grabbed_name,
@@ -170,7 +227,7 @@ __on_tick() -> (
         )
     );
 
-    // Реакция на вибрации (бег рядом)
+    // Реакция на вибрации
     if(t % 15 == 0 && global_cfg:'hunger' >= 20,
         near_players = entity_area('player', mouth, [radius, radius, radius]);
         if(near_players,
