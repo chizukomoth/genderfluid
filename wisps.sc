@@ -54,8 +54,8 @@ clear_spirit_light(data) -> (
 );
 
 spawn_spirit(kind, p_pos, r, g, b) -> (
-    // Добавлен NoGravity:1b, чтобы они не падали и не застревали в полу
-    ent = spawn('interaction', p_pos, '{width:1.15f,height:1.15f,response:1b,NoGravity:1b}');
+    // Используем невидимый armor_stand вместо interaction для плавного полета
+    ent = spawn('armor_stand', p_pos, '{Invisible:1b,Invulnerable:1b,NoGravity:1b,Small:1b,ShowArms:0b,NoBasePlate:1b,DisabledSlots:4144959}');
     if(!ent, return(null));
     uid = ent~'uuid';
     global_spirits:uid = {
@@ -250,7 +250,6 @@ steer_move(ent, data, target_pos, max_spd, turn_rate) -> (
     data:'dart_vel' = [dart:0 * 0.85, dart:1 * 0.85, dart:2 * 0.85];
     data:'vel' = [vx, vy, vz];
     
-    // Прямое обновление позиции (без проверки блоков, чтобы не застревали)
     modify(ent, 'pos', [c:0 + vx, c:1 + vy, c:2 + vz])
 );
 
@@ -360,23 +359,23 @@ tick_wasp(ent, data, c, col, t) -> (
         data:'aim_pos' = aim;
         draw_beam([c:0, c:1 + 0.58, c:2], aim, col, true);
         
-        // Оса теперь подлетает к цели во время прицеливания
-        steer_move(ent, data, [pp:0, pp:1 + 1.0, pp:2], 0.4, 0.15);
+        // Ускорено преследование цели
+        steer_move(ent, data, [pp:0, pp:1 + 1.0, pp:2], 0.6, 0.2);
         
         if(t % 3 == 0, sound('block.note_block.hat', c, 0.9, 0.8 + (12 - (data:'ai_timer' - t)) * 0.1, 'player'));
 
         if(t >= data:'ai_timer',
-            hit_dist = sqrt((pp:0 - c:0)^2 + ((pp:1 + 0.9) - c:1)^2 + (pp:2 - c:2)^2);
-            if(2.5 >= hit_dist, // Увеличен радиус захвата
+            c_now = pos(ent);
+            hit_dist = sqrt((pp:0 - c_now:0)^2 + ((pp:1 + 0.9) - c_now:1)^2 + (pp:2 - c_now:2)^2);
+            if(3.0 >= hit_dist,
+                // Убрана запятая, из-за которой фаза захвата сразу сбрасывалась
                 data:'ai_state' = 'grabbing';
-                sound('entity.warden.sonic_boom', c, 0.9, 1.5, 'player'),
-                data:'ai_state' = 'cooldown';
-                data:'ai_timer' = t + 32;
-                data:'prey' = null;
+                data:'ai_timer' = t + 60;
+                sound('entity.warden.sonic_boom', c, 0.9, 1.5, 'player');
                 draw_beam([c:0, c:1 + 0.58, c:2], aim, col, false);
                 particle('electric_spark', aim, 20, 0.3, 0.3, 0.3, 0.2);
                 sound('block.fire.extinguish', aim, 0.9, 1.4, 'player');
-                data:'dart_vel' = [-(aim:0 - c:0) * 0.4, 0.2, -(aim:2 - c:2) * 0.4]
+                data:'dart_vel' = [-(aim:0 - c:0) * 0.4, 0.2, -(aim:2 - c:2) * 0.4];
             )
         );
         return()
@@ -384,35 +383,32 @@ tick_wasp(ent, data, c, col, t) -> (
 
     if(state == 'grabbing' && prey,
         pp = pos(prey);
-        dist_p = sqrt((pp:0 - c:0)^2 + (pp:1 - c:1)^2 + (pp:2 - c:2)^2);
-        
-        // Притягиваем игрока через velocity, а не телепорт
         dx = c:0 - pp:0;
         dy = (c:1 + 1.0) - pp:1;
         dz = c:2 - pp:2;
         dist = max(0.1, sqrt(dx^2 + dy^2 + dz^2));
-
-        if(dist > 2.5,
-            modify(prey, 'motion', [dx/dist * 0.6, dy/dist * 0.4 + 0.1, dz/dist * 0.6]);
-            modify(prey, 'effect', 'slow_falling', 20, 0, false, false);
+        
+        if(dist > 7.5 || t >= data:'ai_timer',
+            data:'prey' = null;
+            data:'ai_state' = 'cooldown';
+            data:'ai_timer' = t + 32;
         ,
-            modify(prey, 'motion', [0, 0.04, 0]);
+            // Физическое притягивание игрока к осе
+            modify(prey, 'pos', [pp:0 + dx/dist * 0.3, pp:1 + dy/dist * 0.2, pp:2 + dz/dist * 0.3]);
+            modify(prey, 'motion', [0, 0.1, 0]);
             modify(prey, 'effect', 'slow_falling', 20, 0, false, false);
-        );
+            draw_beam([c:0, c:1 + 0.58, c:2], [pp:0, pp:1 + 1.0, pp:2], col, false);
 
-        // Оса зависает на месте, пока держит жертву
-        steer_move(ent, data, [c:0, c:1 + sin(t*10)*0.2, c:2], 0.1, 0.1);
-        draw_beam([c:0, c:1 + 0.58, c:2], [pp:0, pp:1 + 1.0, pp:2], col, false);
-
-        if(t % 20 == 0,
-            spawn_hit_particles(prey, pp);
-            modify(prey, 'health', prey~'health' - 4.5)
+            if(t % 20 == 0,
+                spawn_hit_particles(prey, pp);
+                modify(prey, 'health', prey~'health' - 4.5)
+            )
         );
         return()
     );
 
     if(t % 30 == 0, sound('entity.bee.loop_aggressive', c, 0.4, 0.5, 'player'));
-    cand = first(entity_area('living', c, [8.0, 6.0, 8.0]),
+    cand = first(entity_area('living', c, [10.0, 8.0, 10.0]), // Увеличен радиус обнаружения
         et = _~'type';
         et != 'interaction' && et != 'armor_stand' && !(et == 'player' && (_~'gamemode_id' == 1 || _~'gamemode_id' == 3))
     );
@@ -456,16 +452,23 @@ __on_tick() -> (
         uid = pair:0;
         data = pair:1;
         ent = data:'ent';
-        if(!ent || ent~'removed' || 0 >= data:'hp',
+        if(!ent || ent~'removed' || 0 >= data:'hp', (
             clear_spirit_light(data);
-            delete(global_spirits, uid),
+            delete(global_spirits, uid);
+            if(ent && !ent~'removed', (
+                c = pos(ent);
+                particle('explosion', [c:0, c:1 + 0.5, c:2], 3, 0.3, 0.3, 0.3, 0.05);
+                sound('entity.vex.death', c, 1.0, 0.8, 'player');
+                modify(ent, 'remove')
+            ))
+        ), (
             c = pos(ent);
             kind = data:'kind';
             col = data:'col';
             render_spirit_sphere(c, col, kind, t);
             if(t % 6 == 0, set_spirit_light(uid, [c:0, c:1 + 0.5, c:2]));
             if(kind == 'wisp', tick_wisp(ent, data, c, t), tick_wasp(ent, data, c, col, t))
-        )
+        ))
     )
 );
 
