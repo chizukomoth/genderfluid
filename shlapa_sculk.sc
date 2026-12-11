@@ -212,7 +212,6 @@ __on_tick() -> (
                 
                 // Откидываем
                 modify(grabbed_p, 'motion', [rand(2.0)-1.0, 0.8, rand(2.0)-1.0]);
-                modify(grabbed_p, 'effect', 'slow_falling', 60, 0, false, false);
                 sound('entity.warden.roar', pos(grabbed_p), 1.0, 1.0);
                 
                 run('execute in minecraft:overworld run playsound aeterna:aeterna.howling_2 ambient @a -804.22 92.72 480.08 2 1 1');
