@@ -105,11 +105,13 @@ __on_tick() -> (
         )
     );
 
-    // Странные дергания
+       // Странные дергания
     if(t % 40 == 0 && rand(100) < 15,
         sound('minecraft:entity.warden.ambient', mouth, 2.0, 0.5);
         particle('sculk_soul', mouth, 20, 2, 2, 2, 0.1);
-        loop(3, particle('sculk_charge', [mouth:0 + rand(2.0)-1.0, mouth:1 + rand(2.0)-1.0, mouth:2 + rand(2.0)-1.0], 1, 0, 0, 0, 0));
+        loop(3, 
+            particle('sculk_charge_pop', [mouth:0 + rand(2.0)-1.0, mouth:1 + rand(2.0)-1.0, mouth:2 + rand(2.0)-1.0], 1, 0, 0, 0, 0)
+        );
     );
 
     // Захват игрока щупальцами при сильном голоде
