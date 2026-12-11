@@ -69,11 +69,12 @@ spawn_spirit(kind, p_pos, r, g, b) -> (
         'hp' -> if(kind == 'wasp', 40, 20),
         'owner' -> null,
         'prey' -> null,
-        'ai_state' -> 'idle',
+        'ai_state' -> 'idle', // idle, observing, darting, fleeing
         'ai_timer' -> 0,
         'aim_pos' -> null,
         'light' -> null,
         'vel' -> [0.0, 0.0, 0.0],
+        'dart_vel' -> [0.0, 0.0, 0.0], // Импульс для рывков
         'phase' -> rand(360),
         'goal' -> [p_pos:0 + (rand(12.0) - 6.0), p_pos:1 + 0.8, p_pos:2 + (rand(12.0) - 6.0)]
     };
@@ -136,6 +137,7 @@ cmd_clear() -> (
     global_spirits = {};
     if(p, print(p, format('#72EFDD Удалено духов: ', '#FFFFFF ' + cnt)))
 );
+
 spawn_hit_particles(prey, tp) -> (
     is_clanker = query(prey, 'has_scoreboard_tag', 'clanker');
     center = [tp:0, tp:1 + 1.0, tp:2];
@@ -180,32 +182,41 @@ spawn_hit_particles(prey, tp) -> (
     )
 );
 
+// ОБНОВЛЕННЫЙ ВИЗУАЛ: Плотная светящаяся сфера (без огня)
 render_spirit_sphere(c, col, kind, t) -> (
     r = col:0;
     g = col:1;
     b = col:2;
     cy = c:1 + 0.58;
-    rad = if(kind == 'wasp', 0.56 + sin(t * 22) * 0.05, 0.52 + sin(t * 10) * 0.03);
-    p_scale = if(kind == 'wasp', 1.65, 1.5);
+    
+    // Пульсация размера
+    pulse = sin(t * 6) * 0.05;
+    rad = if(kind == 'wasp', 0.62 + pulse, 0.55 + pulse);
+    p_scale = if(kind == 'wasp', 2.0, 1.8);
+    
+    // Внешняя оболочка (цветная пыль)
     shell_cmd = 'dust{color:[' + r + ',' + g + ',' + b + '],scale:' + p_scale + '}';
 
-    loop(16, i = _;
-        y = 1.0 - (i / 15.0) * 2.0;
+    loop(24, i = _;
+        y = 1.0 - (i / 23.0) * 2.0;
         r_y = sqrt(max(0.0, 1.0 - y * y));
-        theta = i * 137.508 + t * 9;
+        theta = i * 137.508 + t * 4; // Медленное вращение
         px = c:0 + cos(theta) * r_y * rad;
         py = cy + y * rad;
         pz = c:2 + sin(theta) * r_y * rad;
-        particle(shell_cmd, [px, py, pz], 1, 0.02, 0.02, 0.02, 0)
+        particle(shell_cmd, [px, py, pz], 1, 0.01, 0.01, 0.01, 0)
     );
 
-    particle('dust{color:[' + min(1.0, r + 0.35) + ',' + min(1.0, g + 0.35) + ',' + min(1.0, b + 0.35) + '],scale:2.2}', [c:0, cy, c:2], 2, 0.08, 0.08, 0.08, 0);
+    // Внутреннее яркое ядро (glow)
+    particle('glow', [c:0, cy, c:2], 2, 0.1, 0.1, 0.1, 0);
+    particle('dust{color:[' + min(1.0, r + 0.4) + ',' + min(1.0, g + 0.4) + ',' + min(1.0, b + 0.4) + '],scale:1.5}', [c:0, cy, c:2], 1, 0.15, 0.15, 0.15, 0);
 
     if(kind == 'wasp',
-        particle('dust{color:[0.05,0.05,0.05],scale:1.2}', [c:0, cy, c:2], 3, 0.25, 0.25, 0.25, 0.01);
-        if(t % 6 == 0, particle('electric_spark', [c:0, cy, c:2], 2, 0.42, 0.42, 0.42, 0.04)),
-        particle('end_rod', [c:0, cy, c:2], 1, 0.05, 0.05, 0.05, 0);
-        if(t % 12 == 0, particle('spore_blossom_air', [c:0, cy, c:2], 1, 0.35, 0.35, 0.35, 0.01))
+        // Осы: агрессивная черная аура и искры
+        if(t % 4 == 0, particle('dust{color:[0.05,0.05,0.05],scale:1.2}', [c:0, cy, c:2], 2, 0.2, 0.2, 0.2, 0.01));
+        if(t % 8 == 0, particle('electric_spark', [c:0, cy, c:2], 1, 0.3, 0.3, 0.3, 0.05)),
+        // Виспы: редкие искорки энда
+        if(t % 15 == 0, particle('end_rod', [c:0, cy, c:2], 1, 0.1, 0.1, 0.1, 0))
     )
 );
 
@@ -214,13 +225,14 @@ draw_beam(p1, p2, col, is_aim) -> (
     g = col:1;
     b = col:2;
     steps = if(is_aim, 10, 14);
-    sc = if(is_aim, 0.75, 1.35);
+    sc = if(is_aim, 0.85, 1.45);
     loop(steps + 1, i = _;
         prog = i / steps;
         wobble = if(is_aim, 0.02, 0.09);
         bx = p1:0 + (p2:0 - p1:0) * prog + sin(prog * 360 + tick_time() * 32) * wobble;
         by = p1:1 + (p2:1 - p1:1) * prog;
         bz = p1:2 + (p2:2 - p1:2) * prog + cos(prog * 360 + tick_time() * 32) * wobble;
+        // Яркий луч
         particle('dust{color:[' + r + ',' + g + ',' + b + '],scale:' + sc + '}', [bx, by, bz], 1, 0.01, 0.01, 0.01, 0);
         if(!is_aim && i % 3 == 0,
             particle('dust{color:[0.95,0.05,0.05],scale:0.95}', [bx, by, bz], 1, 0.02, 0.02, 0.02, 0)
@@ -228,20 +240,27 @@ draw_beam(p1, p2, col, is_aim) -> (
     )
 );
 
+// Импульсное движение для эффекта "рывков"
 steer_move(ent, data, target_pos, max_spd, turn_rate) -> (
     c = pos(ent);
     vel = data:'vel';
+    dart = data:'dart_vel';
+    
     dx = target_pos:0 - c:0;
     dy = target_pos:1 - c:1;
     dz = target_pos:2 - c:2;
     dist = max(0.05, sqrt(dx^2 + dy^2 + dz^2));
-    des_x = (dx / dist) * max_spd;
-    des_y = (dy / dist) * max_spd;
-    des_z = (dz / dist) * max_spd;
+    
+    des_x = (dx / dist) * max_spd + dart:0;
+    des_y = (dy / dist) * max_spd + dart:1;
+    des_z = (dz / dist) * max_spd + dart:2;
 
     vx = vel:0 * (1.0 - turn_rate) + des_x * turn_rate;
     vy = vel:1 * (1.0 - turn_rate) + des_y * turn_rate;
     vz = vel:2 * (1.0 - turn_rate) + des_z * turn_rate;
+
+    // Затухание импульса рывка
+    data:'dart_vel' = [dart:0 * 0.85, dart:1 * 0.85, dart:2 * 0.85];
 
     nx = c:0 + vx;
     ny = c:1 + vy;
@@ -258,19 +277,29 @@ steer_move(ent, data, target_pos, max_spd, turn_rate) -> (
     data:'vel' = [vx, vy, vz];
     if(is_free([nx, ny, nz]), modify(ent, 'pos', [nx, ny, nz]))
 );
+
+// Новое поведение Wisp в стиле VotV
 tick_wisp(ent, data, c, t) -> (
     ph = data:'phase';
-    if(t % 44 == 0 && rand(3) == 0,
-        sound('block.amethyst_block.chime', c, 0.45, 1.35 + rand(0.4), 'player')
-    );
+    state = data:'ai_state';
+    
+    // Звуки
+    if(t % 44 == 0 && rand(3) == 0, sound('block.amethyst_block.chime', c, 0.45, 1.35 + rand(0.4), 'player'));
+    if(state == 'observing' && t % 15 == 0, sound('block.note_block.bit', c, 0.3, 2.0, 'player'));
+
     owner = if(data:'owner', player(data:'owner'), null);
+    
+    // Логика для прирученных
     if(owner && !owner~'removed',
         op = pos(owner);
-        ang = t * 9 + ph;
+        // Прирученный висп летает вокруг игрока, иногда делает рывки
+        if(t % 60 == 0, data:'dart_vel' = [rand(0.8)-0.4, rand(0.4)-0.2, rand(0.8)-0.4]);
+        
+        ang = t * 5 + ph;
         tx = op:0 + cos(ang) * 2.2 + sin(ang * 2) * 0.6;
-        ty = op:1 + 1.65 + sin(t * 11 + ph) * 0.55;
+        ty = op:1 + 1.65 + sin(t * 4 + ph) * 0.55;
         tz = op:2 + sin(ang) * 2.2 + cos(ang * 2) * 0.6;
-        steer_move(ent, data, [tx, ty, tz], 0.55, 0.25);
+        steer_move(ent, data, [tx, ty, tz], 0.45, 0.15);
 
         if(t % 40 == 0,
             has_bad = query(owner, 'effect', 'poison') != null || query(owner, 'effect', 'darkness') != null || query(owner, 'effect', 'weakness') != null;
@@ -285,17 +314,45 @@ tick_wisp(ent, data, c, t) -> (
         return()
     );
 
-    near_p = first(entity_area('player', c, [8, 5, 8]), _~'gamemode_id' != 3);
-    if(near_p,
-        np = pos(near_p);
-        ang = t * 8 + ph;
-        tx = np:0 + cos(ang) * 2.8;
-        ty = np:1 + 1.55 + sin(t * 10 + ph) * 0.55;
-        tz = np:2 + sin(ang) * 2.8;
-        steer_move(ent, data, [tx, ty, tz], 0.44, 0.22);
+    near_p = first(entity_area('player', c, [12, 8, 12]), _~'gamemode_id' != 3);
+    
+    // Машина состояний (Хаотичное поведение VotV)
+    if(state == 'idle' && near_p && t % 100 == 0,
+        data:'ai_state' = 'observing';
+        data:'ai_timer' = t + 60 + rand(60); // Смотрит 3-6 секунд
+        return()
+    );
+    
+    if(state == 'observing',
+        if(!near_p,
+            data:'ai_state' = 'idle'
+        , 
+            np = pos(near_p);
+            // Зависает на месте, слегка покачиваясь и "смотря" на игрока
+            tx = c:0 + sin(t * 2) * 0.3;
+            ty = c:1 + sin(t * 3) * 0.2;
+            tz = c:2 + cos(t * 2) * 0.3;
+            steer_move(ent, data, [tx, ty, tz], 0.1, 0.1);
+            
+            if(t >= data:'ai_timer',
+                data:'ai_state' = 'darting';
+                data:'ai_timer' = t + 30;
+                // Делает резкий рывок в сторону
+                data:'dart_vel' = [rand(1.5)-0.75, rand(0.8)-0.2, rand(1.5)-0.75];
+                sound('entity.bat.takeoff', c, 0.5, 2.0, 'player');
+                return()
+            )
+        );
         return()
     );
 
+    if(state == 'darting',
+        if(t >= data:'ai_timer', data:'ai_state' = 'idle');
+        steer_move(ent, data, c, 0.2, 0.05); // Импульс уже в dart_vel
+        return()
+    );
+
+    // Свободный полет (если рядом никого нет)
     gp = data:'goal';
     dist_g = sqrt((gp:0 - c:0)^2 + (gp:1 - c:1)^2 + (gp:2 - c:2)^2);
     if(t % 60 == 0 || 1.6 > dist_g,
@@ -305,8 +362,10 @@ tick_wisp(ent, data, c, t) -> (
         data:'goal' = [gx, gy, gz];
         gp = data:'goal'
     );
-    wave_pos = [gp:0 + sin(t * 7 + ph) * 2.0, gp:1 + sin(t * 9 + ph) * 0.8, gp:2 + cos(t * 7 + ph) * 2.0];
-    steer_move(ent, data, wave_pos, 0.38, 0.2)
+    
+    // Плавное покачивание
+    wave_pos = [gp:0 + sin(t * 3 + ph) * 2.0, gp:1 + sin(t * 4 + ph) * 0.8, gp:2 + cos(t * 3 + ph) * 2.0];
+    steer_move(ent, data, wave_pos, 0.35, 0.15);
 );
 
 tick_wasp(ent, data, c, col, t) -> (
@@ -320,7 +379,8 @@ tick_wasp(ent, data, c, col, t) -> (
 
     if(state == 'cooldown',
         if(t >= data:'ai_timer', data:'ai_state' = 'idle');
-        steer_move(ent, data, [c:0 + sin(t * 8) * 3.0, c:1 + 0.5, c:2 + cos(t * 8) * 3.0], 0.28, 0.2);
+        // Хаотичное бегство после атаки
+        steer_move(ent, data, [c:0 + sin(t * 5) * 4.0, c:1 + 1.0, c:2 + cos(t * 5) * 4.0], 0.35, 0.2);
         return()
     );
 
@@ -334,11 +394,15 @@ tick_wasp(ent, data, c, col, t) -> (
         aim = [aim:0 * 0.65 + pp:0 * 0.35, aim:1 * 0.65 + (pp:1 + 0.9) * 0.35, aim:2 * 0.65 + pp:2 * 0.35];
         data:'aim_pos' = aim;
         draw_beam([c:0, c:1 + 0.58, c:2], aim, col, true);
-        if(t % 4 == 0, sound('block.note_block.hat', c, 0.8, 1.0 + (12 - (data:'ai_timer' - t)) * 0.07, 'player'));
+        
+        // Зависает на месте во время прицеливания (как турель)
+        steer_move(ent, data, c, 0.1, 0.1);
+        
+        if(t % 3 == 0, sound('block.note_block.hat', c, 0.9, 0.8 + (12 - (data:'ai_timer' - t)) * 0.1, 'player'));
 
         if(t >= data:'ai_timer',
             hit_dist = sqrt((pp:0 - aim:0)^2 + ((pp:1 + 0.9) - aim:1)^2 + (pp:2 - aim:2)^2);
-            if(1.65 >= hit_dist,
+            if(1.8 >= hit_dist,
                 data:'ai_state' = 'grabbing';
                 sound('entity.warden.sonic_boom', c, 0.9, 1.5, 'player'),
                 data:'ai_state' = 'cooldown';
@@ -347,7 +411,7 @@ tick_wasp(ent, data, c, col, t) -> (
                 draw_beam([c:0, c:1 + 0.58, c:2], aim, col, false);
                 particle('electric_spark', aim, 20, 0.3, 0.3, 0.3, 0.2);
                 sound('block.fire.extinguish', aim, 0.9, 1.4, 'player');
-                data:'vel' = [-(aim:0 - c:0) * 0.15, 0.2, -(aim:2 - c:2) * 0.15]
+                data:'dart_vel' = [-(aim:0 - c:0) * 0.4, 0.2, -(aim:2 - c:2) * 0.4] // Отлетает назад
             )
         );
         return()
@@ -369,22 +433,21 @@ tick_wasp(ent, data, c, col, t) -> (
 
             if(t % 20 == 0,
                 spawn_hit_particles(prey, [hold_x, hold_y, hold_z]);
-                pname = if(prey~'type' == 'player', prey~'name', prey~'uuid');
-                run('damage ' + pname + ' 4.5 minecraft:magic')
+                modify(prey, 'health', prey~'health' - 4.5)
             )
         );
         return()
     );
 
     if(t % 30 == 0, sound('entity.bee.loop_aggressive', c, 0.4, 0.5, 'player'));
-    cand = first(entity_area('living', c, [6.0, 4.5, 6.0]),
+    cand = first(entity_area('living', c, [8.0, 6.0, 8.0]),
         et = _~'type';
         et != 'interaction' && et != 'armor_stand' && !(et == 'player' && (_~'gamemode_id' == 1 || _~'gamemode_id' == 3))
     );
     if(cand,
         data:'prey' = cand;
         data:'ai_state' = 'aiming';
-        data:'ai_timer' = t + 12;
+        data:'ai_timer' = t + 15;
         cp = pos(cand);
         cm = cand~'motion';
         data:'aim_pos' = [cp:0 + cm:0 * 4, cp:1 + 0.9, cp:2 + cm:2 * 4];
@@ -398,10 +461,11 @@ tick_wasp(ent, data, c, col, t) -> (
     );
     if(near_target,
         ntp = pos(near_target);
-        steer_move(ent, data, [ntp:0, ntp:1 + 1.4, ntp:2], 0.52, 0.25);
+        steer_move(ent, data, [ntp:0, ntp:1 + 1.4, ntp:2], 0.48, 0.25);
         return()
     );
 
+    // Бесцельное патрулирование
     gp = data:'goal';
     dist_g = sqrt((gp:0 - c:0)^2 + (gp:1 - c:1)^2 + (gp:2 - c:2)^2);
     if(t % 45 == 0 || 1.5 > dist_g,
@@ -411,7 +475,7 @@ tick_wasp(ent, data, c, col, t) -> (
         data:'goal' = [gx, gy, gz];
         gp = data:'goal'
     );
-    steer_move(ent, data, gp, 0.36, 0.22)
+    steer_move(ent, data, gp, 0.38, 0.22)
 );
 
 __on_tick() -> (
@@ -448,7 +512,8 @@ __on_player_interacts_with_entity(p, e, h) -> (
             );
             run('give ' + p~'name' + ' minecraft:potion[minecraft:custom_name={"text":"Светящаяся пыльца Виспа","color":"aqua","italic":false},minecraft:potion_contents={custom_color:65535,custom_effects:[{id:"minecraft:night_vision",duration:1200,amplifier:0},{id:"minecraft:glowing",duration:600,amplifier:0}]}] 1');
             data:'vel' = [0.0, 0.45, 0.0];
-            particle('end_rod', [c:0, c:1 + 0.6, c:2], 15, 0.3, 0.3, 0.3, 0.05);
+            data:'dart_vel' = [0.0, 0.0, 0.0];
+            particle('glow', [c:0, c:1 + 0.6, c:2], 15, 0.3, 0.3, 0.3, 0.05);
             sound('entity.allay.item_given', c, 1.0, 1.5, 'player');
             return('cancel')
         );
