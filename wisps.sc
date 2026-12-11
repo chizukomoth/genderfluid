@@ -19,11 +19,6 @@ __config() -> {
 
 global_spirits = {};
 
-is_free(p) -> (
-    b = str(block(p));
-    b == 'air' || b == 'cave_air' || b == 'void_air' || b == 'light' || b == 'short_grass' || b == 'tall_grass' || b == 'fern'
-);
-
 get_preset_rgb(name) -> (
     nm = lower(name);
     if(nm == 'yellow', [1.0, 0.85, 0.05],
@@ -59,7 +54,8 @@ clear_spirit_light(data) -> (
 );
 
 spawn_spirit(kind, p_pos, r, g, b) -> (
-    ent = spawn('interaction', p_pos, '{width:1.15f,height:1.15f,response:1b}');
+    // Добавлен NoGravity:1b, чтобы они не падали и не застревали в полу
+    ent = spawn('interaction', p_pos, '{width:1.15f,height:1.15f,response:1b,NoGravity:1b}');
     if(!ent, return(null));
     uid = ent~'uuid';
     global_spirits:uid = {
@@ -252,21 +248,10 @@ steer_move(ent, data, target_pos, max_spd, turn_rate) -> (
     vz = vel:2 * (1.0 - turn_rate) + des_z * turn_rate;
 
     data:'dart_vel' = [dart:0 * 0.85, dart:1 * 0.85, dart:2 * 0.85];
-
-    nx = c:0 + vx;
-    ny = c:1 + vy;
-    nz = c:2 + vz;
-
-    if(!is_free([nx, ny + 0.4, nz]),
-        vx = -vx * 0.7;
-        vz = -vz * 0.7;
-        vy = 0.16;
-        nx = c:0 + vx;
-        ny = c:1 + vy;
-        nz = c:2 + vz
-    );
     data:'vel' = [vx, vy, vz];
-    if(is_free([nx, ny, nz]), modify(ent, 'pos', [nx, ny, nz]))
+    
+    // Прямое обновление позиции (без проверки блоков, чтобы не застревали)
+    modify(ent, 'pos', [c:0 + vx, c:1 + vy, c:2 + vz])
 );
 
 tick_wisp(ent, data, c, t) -> (
@@ -303,7 +288,7 @@ tick_wisp(ent, data, c, t) -> (
 
     near_p = first(entity_area('player', c, [12, 8, 12]), _~'gamemode_id' != 3);
     
-    if(state == 'idle' && near_p && t % 100 == 0,
+    if(state == 'idle' && near_p && t % 80 == 0,
         data:'ai_state' = 'observing';
         data:'ai_timer' = t + 60 + rand(60);
         return()
@@ -375,13 +360,14 @@ tick_wasp(ent, data, c, col, t) -> (
         data:'aim_pos' = aim;
         draw_beam([c:0, c:1 + 0.58, c:2], aim, col, true);
         
-        steer_move(ent, data, c, 0.1, 0.1);
+        // Оса теперь подлетает к цели во время прицеливания
+        steer_move(ent, data, [pp:0, pp:1 + 1.0, pp:2], 0.4, 0.15);
         
         if(t % 3 == 0, sound('block.note_block.hat', c, 0.9, 0.8 + (12 - (data:'ai_timer' - t)) * 0.1, 'player'));
 
         if(t >= data:'ai_timer',
-            hit_dist = sqrt((pp:0 - aim:0)^2 + ((pp:1 + 0.9) - aim:1)^2 + (pp:2 - aim:2)^2);
-            if(1.8 >= hit_dist,
+            hit_dist = sqrt((pp:0 - c:0)^2 + ((pp:1 + 0.9) - c:1)^2 + (pp:2 - c:2)^2);
+            if(2.5 >= hit_dist, // Увеличен радиус захвата
                 data:'ai_state' = 'grabbing';
                 sound('entity.warden.sonic_boom', c, 0.9, 1.5, 'player'),
                 data:'ai_state' = 'cooldown';
@@ -398,22 +384,29 @@ tick_wasp(ent, data, c, col, t) -> (
 
     if(state == 'grabbing' && prey,
         pp = pos(prey);
-        hold_x = c:0 + (pp:0 - c:0) * 0.85;
-        hold_z = c:2 + (pp:2 - c:2) * 0.85;
-        hold_y = c:1 - 0.35 + sin(t * 18) * 0.15;
         dist_p = sqrt((pp:0 - c:0)^2 + (pp:1 - c:1)^2 + (pp:2 - c:2)^2);
-        if(dist_p > 7.5,
-            data:'prey' = null;
-            data:'ai_state' = 'idle',
-            modify(prey, 'pos', [hold_x, hold_y, hold_z]);
+        
+        // Притягиваем игрока через velocity, а не телепорт
+        dx = c:0 - pp:0;
+        dy = (c:1 + 1.0) - pp:1;
+        dz = c:2 - pp:2;
+        dist = max(0.1, sqrt(dx^2 + dy^2 + dz^2));
+
+        if(dist > 2.5,
+            modify(prey, 'motion', [dx/dist * 0.6, dy/dist * 0.4 + 0.1, dz/dist * 0.6]);
+            modify(prey, 'effect', 'slow_falling', 20, 0, false, false);
+        ,
             modify(prey, 'motion', [0, 0.04, 0]);
             modify(prey, 'effect', 'slow_falling', 20, 0, false, false);
-            draw_beam([c:0, c:1 + 0.58, c:2], [hold_x, hold_y + 1.0, hold_z], col, false);
+        );
 
-            if(t % 20 == 0,
-                spawn_hit_particles(prey, [hold_x, hold_y, hold_z]);
-                modify(prey, 'health', prey~'health' - 4.5)
-            )
+        // Оса зависает на месте, пока держит жертву
+        steer_move(ent, data, [c:0, c:1 + sin(t*10)*0.2, c:2], 0.1, 0.1);
+        draw_beam([c:0, c:1 + 0.58, c:2], [pp:0, pp:1 + 1.0, pp:2], col, false);
+
+        if(t % 20 == 0,
+            spawn_hit_particles(prey, pp);
+            modify(prey, 'health', prey~'health' - 4.5)
         );
         return()
     );
