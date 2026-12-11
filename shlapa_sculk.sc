@@ -123,7 +123,7 @@ __on_tick() -> (
         )
     );
 
-    // Пожирание мобов
+    // Пожирание мобов (ТОЛЬКО МОБЫ, ИГРОКИ ЗАЩИЩЕНЫ)
     if(t % 2 == 0,
         targets = entity_area('living', mouth, [radius, radius, radius]);
         if(targets,
@@ -141,14 +141,18 @@ __on_tick() -> (
                             
                             if(dist < 4.0,
                                 if(rand(10) < 8,
-                                    modify(e, 'remove');
-                                    global_cfg:'hunger' = min(global_cfg:'max_hunger', global_cfg:'hunger' + 10);
+                                    particle('sculk_soul', epos, 15, 0.5, 0.5, 0.5, 0.1);
+                                    particle('dust{color:[0.1,0.2,0.1],scale:2.0}', epos, 20, 0.4, 0.4, 0.4, 0.05);
+                                    particle('sculk_charge{roll:' + rand(6.28) + '}', epos, 10, 0.3, 0.3, 0.3, 0);
                                     sound('entity.generic.eat', mouth, 1.0, 1.2);
                                     sound('entity.warden.sonic_boom', mouth, 0.5, 2.0);
-                                    particle('explosion_emitter', epos, 1, 0, 0, 0, 0);
+                                    
+                                    modify(e, 'remove');
+                                    global_cfg:'hunger' = min(global_cfg:'max_hunger', global_cfg:'hunger' + 10);
                                 ,
                                     modify(e, 'motion', [dx/dist * 1.5, 1.5, dz/dist * 1.5]);
                                     sound('entity.witch.laugh', epos, 1, 0.5);
+                                    particle('sculk_charge_pop', epos, 5, 0.2, 0.2, 0.2, 0);
                                 )
                             ,
                                 pull_str = global_cfg:'pull_speed' + rand(0.4);
@@ -162,16 +166,17 @@ __on_tick() -> (
         )
     );
 
-    // Странные дергания (ИСПРАВЛЕНА ОШИБКА ПАРТИКЛА)
+    // Странные дергания
     if(t % 40 == 0 && rand(100) < 15,
         sound('minecraft:entity.warden.ambient', mouth, 2.0, 0.5);
         particle('sculk_soul', mouth, 20, 2, 2, 2, 0.1);
-        loop(3, 
-            particle('sculk_charge_pop', [mouth:0 + rand(2.0)-1.0, mouth:1 + rand(2.0)-1.0, mouth:2 + rand(2.0)-1.0], 1, 0, 0, 0, 0)
+        loop(3,
+            roll_angle = rand(6.28);
+            particle('sculk_charge{roll:' + roll_angle + '}', [mouth:0 + rand(2.0)-1.0, mouth:1 + rand(2.0)-1.0, mouth:2 + rand(2.0)-1.0], 1, 0, 0, 0, 0)
         );
     );
 
-    // Захват игрока
+    // Захват игрока (ТОЛЬКО ПУГАЕТ, БЕЗ УРОНА)
     if(global_cfg:'hunger' < 20,
         grabbed_name = global_grab:'name';
         if(!grabbed_name,
@@ -179,17 +184,24 @@ __on_tick() -> (
             if(near,
                 target = near:(rand(length(near)));
                 global_grab:'name' = target~'name';
-                global_grab:'timer' = t + 120;
+                global_grab:'timer' = t + 100; // 5 секунд страха
                 run('execute in minecraft:overworld run playsound aeterna:aeterna.howling_1 master @a -804.22 92.72 480.08 15 0.8 1');
                 run('execute in minecraft:overworld run shake @a 1 100');
             )
         ,
             grabbed_p = player(grabbed_name);
+            // Если игрок вышел, умер или время вышло - отпускаем
             if(!grabbed_p || grabbed_p~'removed' || t > global_grab:'timer' || grabbed_p~'gamemode_id' == 1 || grabbed_p~'gamemode_id' == 3,
                 if(grabbed_p && !grabbed_p~'removed',
                     modify(grabbed_p, 'effect', 'blindness', 0);
                     modify(grabbed_p, 'effect', 'slowness', 0);
                     modify(grabbed_p, 'effect', 'darkness', 0);
+                    
+                    // ОТКИДЫВАЕМ ИГРОКА С РЫКОМ
+                    modify(grabbed_p, 'motion', [rand(2.0)-1.0, 1.0, rand(2.0)-1.0]);
+                    modify(grabbed_p, 'effect', 'slow_falling', 60, 0, false, false); // Чтобы не разбился
+                    sound('entity.warden.roar', pos(grabbed_p), 1.0, 1.0);
+                    
                     run('execute in minecraft:overworld run playsound aeterna:aeterna.howling_2 ambient @a -804.22 92.72 480.08 2 1 1');
                     run('execute in minecraft:overworld run shake @a 0.4 20');
                 );
@@ -206,16 +218,16 @@ __on_tick() -> (
                     draw_tentacles(mouth, gpos, t, 45);
                     draw_tentacles(mouth, gpos, t, 90);
                     
+                    // Эффекты и защита от смерти
                     modify(grabbed_p, 'effect', 'blindness', 20, 0, false, false);
                     modify(grabbed_p, 'effect', 'slowness', 20, 5, false, false);
                     modify(grabbed_p, 'effect', 'darkness', 20, 0, false, false);
+                    modify(grabbed_p, 'effect', 'resistance', 20, 4, false, false); // Защита от любого урона
                     
                     if(dist > 4.0,
                         modify(grabbed_p, 'motion', [dx/dist * 0.8, dy/dist * 0.5, dz/dist * 0.8]);
-                        if(rand(4) == 0, modify(grabbed_p, 'motion', [rand(2)-1, 1, rand(2)-1]));
                     ,
                         modify(grabbed_p, 'motion', [0, 0.2, 0]);
-                        if(t % 10 == 0, modify(grabbed_p, 'health', grabbed_p~'health' - 2));
                     );
                     
                     if(t % 20 == 0,
