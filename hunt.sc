@@ -27,6 +27,16 @@ global_hunt = {
     'hunters' -> []
 };
 
+// ---------- Утилиты ----------
+_distance(a, b) -> sqrt((a:0 - b:0)^2 + (a:1 - b:1)^2 + (a:2 - b:2)^2);
+
+_apply_effect(entity, effect, duration, amplifier) -> (
+    if(entity && query(entity, 'health') > 0,
+        modify(entity, 'effect', effect, duration, amplifier, false, false)
+    )
+);
+
+// ---------- Команды ----------
 cmd_set(key, val) -> (
     p = player();
     if(key == 'health', global_cfg:'hunter_health' = val);
@@ -41,12 +51,13 @@ cmd_gear() -> (
     p = player();
     if(!p, return());
     
-    run('give ' + p~'name' + ' minecraft:netherite_sword[minecraft:custom_name={text:"Плазменный клинок",color:"aqua",italic:false},minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:generic.attack_damage",amount:15,operation:"add_value",slot:"mainhand"},{type:"minecraft:generic.attack_speed",amount:2.0,operation:"add_value",slot:"mainhand"}],minecraft:enchantment_glint_override=true] 1');
+    // Выдача снаряжения через give с корректными компонентами и обязательными id
+    run('give ' + p~'name' + ' minecraft:netherite_sword[minecraft:custom_name={text:"Плазменный клинок",color:"aqua",italic:false},minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:generic.attack_damage",id:"hunt:blade_dmg",amount:15,operation:"add_value",slot:"mainhand"},{type:"minecraft:generic.attack_speed",id:"hunt:blade_spd",amount:2.0,operation:"add_value",slot:"mainhand"}],minecraft:enchantment_glint_override=true] 1');
     
-    run('give ' + p~'name' + ' minecraft:netherite_helmet[minecraft:custom_name={text:"Шлем чужака",color:"dark_aqua",italic:false},minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:generic.armor",amount:10,operation:"add_value",slot:"head"},{type:"minecraft:generic.armor_toughness",amount:5,operation:"add_value",slot:"head"}]] 1');
-    run('give ' + p~'name' + ' minecraft:netherite_chestplate[minecraft:custom_name={text:"Нагрудник чужака",color:"dark_aqua",italic:false},minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:generic.armor",amount:15,operation:"add_value",slot:"chest"},{type:"minecraft:generic.armor_toughness",amount:8,operation:"add_value",slot:"chest"}]] 1');
-    run('give ' + p~'name' + ' minecraft:netherite_leggings[minecraft:custom_name={text:"Поножи чужака",color:"dark_aqua",italic:false},minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:generic.armor",amount:12,operation:"add_value",slot:"legs"},{type:"minecraft:generic.armor_toughness",amount:6,operation:"add_value",slot:"legs"}]] 1');
-    run('give ' + p~'name' + ' minecraft:netherite_boots[minecraft:custom_name={text:"Ботинки чужака",color:"dark_aqua",italic:false},minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:generic.armor",amount:8,operation:"add_value",slot:"feet"},{type:"minecraft:generic.armor_toughness",amount:4,operation:"add_value",slot:"feet"}]] 1');
+    run('give ' + p~'name' + ' minecraft:netherite_helmet[minecraft:custom_name={text:"Шлем чужака",color:"dark_aqua",italic:false},minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:generic.armor",id:"hunt:helm_armor",amount:10,operation:"add_value",slot:"head"},{type:"minecraft:generic.armor_toughness",id:"hunt:helm_tough",amount:5,operation:"add_value",slot:"head"}]] 1');
+    run('give ' + p~'name' + ' minecraft:netherite_chestplate[minecraft:custom_name={text:"Нагрудник чужака",color:"dark_aqua",italic:false},minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:generic.armor",id:"hunt:chest_armor",amount:15,operation:"add_value",slot:"chest"},{type:"minecraft:generic.armor_toughness",id:"hunt:chest_tough",amount:8,operation:"add_value",slot:"chest"}]] 1');
+    run('give ' + p~'name' + ' minecraft:netherite_leggings[minecraft:custom_name={text:"Поножи чужака",color:"dark_aqua",italic:false},minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:generic.armor",id:"hunt:legs_armor",amount:12,operation:"add_value",slot:"legs"},{type:"minecraft:generic.armor_toughness",id:"hunt:legs_tough",amount:6,operation:"add_value",slot:"legs"}]] 1');
+    run('give ' + p~'name' + ' minecraft:netherite_boots[minecraft:custom_name={text:"Ботинки чужака",color:"dark_aqua",italic:false},minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:generic.armor",id:"hunt:boots_armor",amount:8,operation:"add_value",slot:"feet"},{type:"minecraft:generic.armor_toughness",id:"hunt:boots_tough",amount:4,operation:"add_value",slot:"feet"}]] 1');
     
     sound('ui.toast.challenge_complete', pos(p), 1.0, 0.5, 'player');
     print(p, format('#55FFFF [СИСТЕМА] ', '#FFFFFF Снаряжение для выживания выдано.'));
@@ -57,13 +68,14 @@ cmd_start() -> (
     if(!p, return());
     
     global_hunt:'active' = true;
-    
     base_pos = pos(p);
+    
     loop(3, i = _;
         ang = rand(360);
         spawn_pos = [base_pos:0 + cos(ang)*20, base_pos:1 + 20, base_pos:2 + sin(ang)*20];
         
-        nbt = '{NoAI:1b,Silent:1b,Invisible:1b,NoGravity:1b,ArmorItems:[{},{},{},{id:"minecraft:player_head",count:1}],HandItems:[{id:"minecraft:crossbow",count:1},{}]}';
+        // NBT для 26.2: используем поле equipment с явными слотами
+        nbt = '{NoAI:1b,Silent:1b,Invisible:1b,NoGravity:1b,equipment:{head:{id:"minecraft:player_head",count:1},mainhand:{id:"minecraft:crossbow",count:1}}}';
         h = spawn('zombie', spawn_pos, nbt);
         
         if(h, (
@@ -92,6 +104,7 @@ cmd_stop() -> (
     if(p, print(p, format('#55FFFF [СИСТЕМА] ', '#FFFFFF Охота остановлена.')));
 );
 
+// ---------- Боевые функции ----------
 shoot_laser(hunter, target_p) -> (
     h_pos = pos(hunter);
     t_pos = pos(target_p);
@@ -107,13 +120,14 @@ shoot_laser(hunter, target_p) -> (
             px = h_pos:0 + dx * prog;
             py = (h_pos:1 + 1.5) + dy * prog;
             pz = h_pos:2 + dz * prog;
-            particle('dust{color:[0.0,1.0,0.8],scale:1.5}', [px, py, pz], 1, 0, 0, 0, 0);
+            // Актуальный синтаксис частицы dust для 26.2
+            particle('dust{"color":[0.0,1.0,0.8],"scale":1.5}', [px, py, pz], 1, 0, 0, 0, 0);
             particle('electric_spark', [px, py, pz], 1, 0, 0, 0, 0);
         );
         
         sound('entity.warden.sonic_boom', h_pos, 1.0, 2.0, 'player');
-        run('damage ' + target_p~'name' + ' ' + global_cfg:'laser_damage' + ' minecraft:magic');
-        modify(target_p, 'effect', 'slowness', 40, 2, false, false);
+        modify(target_p, 'health', query(target_p, 'health') - global_cfg:'laser_damage');
+        _apply_effect(target_p, 'slowness', 40, 2);
     );
 );
 
@@ -165,7 +179,7 @@ __on_tick() -> (
                                     target_unikat = p_ent;
                                 ,
                                     p_pos = pos(p_ent);
-                                    d = sqrt((p_pos:0 - h_pos:0)^2 + (p_pos:1 - h_pos:1)^2 + (p_pos:2 - h_pos:2)^2);
+                                    d = _distance(p_pos, h_pos);
                                     if(d < min_dist,
                                         min_dist = d;
                                         nearest_p = p_ent;
@@ -177,8 +191,7 @@ __on_tick() -> (
                     
                     if(target_unikat,
                         nearest_p = target_unikat;
-                        p_pos = pos(nearest_p);
-                        min_dist = sqrt((p_pos:0 - h_pos:0)^2 + (p_pos:1 - h_pos:1)^2 + (p_pos:2 - h_pos:2)^2);
+                        min_dist = _distance(pos(nearest_p), h_pos);
                     );
                     
                     if(nearest_p,
@@ -187,8 +200,8 @@ __on_tick() -> (
                         dy = (t_pos:1 + 1.5) - h_pos:1;
                         dz = t_pos:2 - h_pos:2;
                         
-                        yaw = atan2(-dx, dz) * 180 / PI;
-                        pitch = -atan2(dy, sqrt(dx^2 + dz^2)) * 180 / PI;
+                        yaw = atan2(-dx, dz) * 180 / pi;
+                        pitch = -atan2(dy, sqrt(dx^2 + dz^2)) * 180 / pi;
                         modify(h, 'look', [yaw, pitch]);
                         
                         if(min_dist > 12.0,
