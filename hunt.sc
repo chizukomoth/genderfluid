@@ -232,7 +232,7 @@ __on_tick() -> (
 );
 
 __on_player_attacks_entity(player, target) -> (
-    if('plasma_blade' in player~'tags',
+    if(query(player, 'has_scoreboard_tag', 'plasma_blade'),
         modify(target, 'health', query(target, 'health') - 40);
         particle('electric_spark', pos(target), 10, 0.5, 0.5, 0.5, 0.1);
         sound('entity.lightning_bolt.impact', pos(target), 1.0, 1.2, 'player');
