@@ -52,9 +52,10 @@ cmd_gear() -> (
     run('give ' + p~'name' + ' minecraft:netherite_sword[' +
         'minecraft:custom_name={text:"Плазменный клинок",color:"aqua",italic:false},' +
         'minecraft:unbreakable={},' +
+        'minecraft:custom_data={plasma:1b},' +
         'minecraft:enchantments={levels:{"minecraft:sharpness":5,"minecraft:fire_aspect":2,"minecraft:sweeping_edge":3,"minecraft:mending":1,"minecraft:unbreaking":3}},' +
         'minecraft:attribute_modifiers=[' +
-            '{type:"minecraft:attack_damage",id:"hunt:blade_dmg",amount:65,operation:"add_value",slot:"mainhand"},' +
+            '{type:"minecraft:attack_damage",id:"hunt:blade_dmg",amount:10,operation:"add_value",slot:"mainhand"},' +
             '{type:"minecraft:attack_speed",id:"hunt:blade_spd",amount:2.0,operation:"add_value",slot:"mainhand"}' +
         '],' +
         'minecraft:enchantment_glint_override=true] 1');
@@ -63,8 +64,6 @@ cmd_gear() -> (
     run('give ' + p~'name' + ' minecraft:netherite_chestplate[minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:armor",id:"hunt:chest_armor",amount:15,operation:"add_value",slot:"chest"},{type:"minecraft:armor_toughness",id:"hunt:chest_tough",amount:8,operation:"add_value",slot:"chest"}]] 1');
     run('give ' + p~'name' + ' minecraft:netherite_leggings[minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:armor",id:"hunt:legs_armor",amount:12,operation:"add_value",slot:"legs"},{type:"minecraft:armor_toughness",id:"hunt:legs_tough",amount:6,operation:"add_value",slot:"legs"}]] 1');
     run('give ' + p~'name' + ' minecraft:netherite_boots[minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:armor",id:"hunt:boots_armor",amount:8,operation:"add_value",slot:"feet"},{type:"minecraft:armor_toughness",id:"hunt:boots_tough",amount:4,operation:"add_value",slot:"feet"}]] 1');
-    
-    modify(p, 'tag', 'plasma_blade');
     
     sound('ui.toast.challenge_complete', pos(p), 1.0, 0.5, 'player');
     print(p, format('#55FFFF [СИСТЕМА] ', '#FFFFFF Снаряжение для выживания выдано.'));
@@ -130,7 +129,7 @@ shoot_laser(hunter, target_p) -> (
         );
         
         sound('entity.warden.sonic_boom', h_pos, 1.0, 2.0, 'player');
-        modify(target_p, 'health', query(target_p, 'health') - global_cfg:'laser_damage');
+        run('damage ' + target_p~'name' + ' ' + global_cfg:'laser_damage' + ' minecraft:magic');
         _apply_effect(target_p, 'slowness', 40, 2);
     );
 );
@@ -232,9 +231,16 @@ __on_tick() -> (
 );
 
 __on_player_attacks_entity(player, target) -> (
-    if(query(player, 'has_scoreboard_tag', 'plasma_blade'),
-        modify(target, 'health', query(target, 'health') - 40);
-        particle('electric_spark', pos(target), 10, 0.5, 0.5, 0.5, 0.1);
-        sound('entity.lightning_bolt.impact', pos(target), 1.0, 1.2, 'player');
-    );
+    item = query(player, 'holds', 'mainhand');
+    if(item,
+        comps = item:2:'components';
+        if(comps,
+            c_data = comps:'minecraft:custom_data';
+            if(c_data && c_data:'plasma',
+                run('damage ' + target~'name' + ' 5 minecraft:magic');
+                particle('electric_spark', pos(target), 10, 0.5, 0.5, 0.5, 0.1);
+                sound('entity.lightning_bolt.impact', pos(target), 1.0, 1.2, 'player');
+            )
+        )
+    )
 );
