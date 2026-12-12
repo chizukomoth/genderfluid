@@ -27,7 +27,6 @@ global_hunt = {
     'hunters' -> []
 };
 
-// ---------- Утилиты ----------
 _distance(a, b) -> sqrt((a:0 - b:0)^2 + (a:1 - b:1)^2 + (a:2 - b:2)^2);
 
 _apply_effect(entity, effect, duration, amplifier) -> (
@@ -36,7 +35,6 @@ _apply_effect(entity, effect, duration, amplifier) -> (
     )
 );
 
-// ---------- Команды ----------
 cmd_set(key, val) -> (
     p = player();
     if(key == 'health', global_cfg:'hunter_health' = val);
@@ -54,13 +52,13 @@ cmd_gear() -> (
     run('give ' + p~'name' + ' minecraft:netherite_sword[' +
         'minecraft:custom_name={text:"Плазменный клинок",color:"aqua",italic:false},' +
         'minecraft:unbreakable={},' +
-        'minecraft:enchantments={levels:{"minecraft:sharpness":5}},' +
+        'minecraft:enchantments={levels:{"minecraft:sharpness":5,"minecraft:fire_aspect":2,"minecraft:sweeping_edge":3,"minecraft:mending":1,"minecraft:unbreaking":3}},' +
         'minecraft:attribute_modifiers=[' +
-            '{type:"minecraft:attack_damage",id:"hunt:blade_dmg",amount:15,operation:"add_value",slot:"mainhand"},' +
+            '{type:"minecraft:attack_damage",id:"hunt:blade_dmg",amount:65,operation:"add_value",slot:"mainhand"},' +
             '{type:"minecraft:attack_speed",id:"hunt:blade_spd",amount:2.0,operation:"add_value",slot:"mainhand"}' +
         '],' +
         'minecraft:enchantment_glint_override=true] 1');
-
+    
     run('give ' + p~'name' + ' minecraft:netherite_helmet[minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:armor",id:"hunt:helm_armor",amount:10,operation:"add_value",slot:"head"},{type:"minecraft:armor_toughness",id:"hunt:helm_tough",amount:5,operation:"add_value",slot:"head"}]] 1');
     run('give ' + p~'name' + ' minecraft:netherite_chestplate[minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:armor",id:"hunt:chest_armor",amount:15,operation:"add_value",slot:"chest"},{type:"minecraft:armor_toughness",id:"hunt:chest_tough",amount:8,operation:"add_value",slot:"chest"}]] 1');
     run('give ' + p~'name' + ' minecraft:netherite_leggings[minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:armor",id:"hunt:legs_armor",amount:12,operation:"add_value",slot:"legs"},{type:"minecraft:armor_toughness",id:"hunt:legs_tough",amount:6,operation:"add_value",slot:"legs"}]] 1');
@@ -69,8 +67,9 @@ cmd_gear() -> (
     modify(p, 'tag', 'plasma_blade');
     
     sound('ui.toast.challenge_complete', pos(p), 1.0, 0.5, 'player');
-    print(p, format('Снаряжение для выживания выдано'));
+    print(p, format('#55FFFF [СИСТЕМА] ', '#FFFFFF Снаряжение для выживания выдано.'));
 );
+
 cmd_start() -> (
     p = player();
     if(!p, return());
@@ -86,8 +85,7 @@ cmd_start() -> (
         h = spawn('zombie', spawn_pos, nbt);
         
         if(h, (
-            // Исправление: установка максимального здоровья через NBT
-            modify(h, 'nbt_merge', {Attributes:[{Name:"generic.max_health",Base:global_cfg:'hunter_health'}]});
+            run('attribute ' + h~'uuid' + ' minecraft:max_health base set ' + global_cfg:'hunter_health');
             modify(h, 'health', global_cfg:'hunter_health');
             
             global_hunt:'hunters' = push(global_hunt:'hunters', h~'uuid');
@@ -97,6 +95,7 @@ cmd_start() -> (
     );
     print(p, format('#55FFFF [СИСТЕМА] ', '#FFFFFF Охотники выпущены. Цель в приоритете: Unikat28.'));
 );
+
 cmd_stop() -> (
     p = player();
     global_hunt:'active' = false;
@@ -111,7 +110,6 @@ cmd_stop() -> (
     if(p, print(p, format('#55FFFF [СИСТЕМА] ', '#FFFFFF Охота остановлена.')));
 );
 
-// ---------- Боевые функции ----------
 shoot_laser(hunter, target_p) -> (
     h_pos = pos(hunter);
     t_pos = pos(target_p);
@@ -127,7 +125,6 @@ shoot_laser(hunter, target_p) -> (
             px = h_pos:0 + dx * prog;
             py = (h_pos:1 + 1.5) + dy * prog;
             pz = h_pos:2 + dz * prog;
-            // Актуальный синтаксис частицы dust для 26.2
             particle('dust{"color":[0.0,1.0,0.8],"scale":1.5}', [px, py, pz], 1, 0, 0, 0, 0);
             particle('electric_spark', [px, py, pz], 1, 0, 0, 0, 0);
         );
@@ -232,4 +229,12 @@ __on_tick() -> (
         );
     );
     global_hunt:'hunters' = valid_hunters;
+);
+
+__on_player_attacks_entity(player, target) -> (
+    if('plasma_blade' in player~'tags',
+        modify(target, 'health', query(target, 'health') - 40);
+        particle('electric_spark', pos(target), 10, 0.5, 0.5, 0.5, 0.1);
+        sound('entity.lightning_bolt.impact', pos(target), 1.0, 1.2, 'player');
+    );
 );
