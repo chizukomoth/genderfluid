@@ -82,12 +82,12 @@ cmd_start() -> (
         ang = rand(360);
         spawn_pos = [base_pos:0 + cos(ang)*20, base_pos:1 + 20, base_pos:2 + sin(ang)*20];
         
-        // NBT для 26.2: используем поле equipment с явными слотами
         nbt = '{NoAI:1b,Silent:1b,Invisible:1b,NoGravity:1b,equipment:{head:{id:"minecraft:player_head",count:1},mainhand:{id:"minecraft:crossbow",count:1}}}';
         h = spawn('zombie', spawn_pos, nbt);
         
         if(h, (
-            modify(h, 'max_health', global_cfg:'hunter_health');
+            // Исправление: установка максимального здоровья через NBT
+            modify(h, 'nbt_merge', {Attributes:[{Name:"generic.max_health",Base:global_cfg:'hunter_health'}]});
             modify(h, 'health', global_cfg:'hunter_health');
             
             global_hunt:'hunters' = push(global_hunt:'hunters', h~'uuid');
@@ -97,7 +97,6 @@ cmd_start() -> (
     );
     print(p, format('#55FFFF [СИСТЕМА] ', '#FFFFFF Охотники выпущены. Цель в приоритете: Unikat28.'));
 );
-
 cmd_stop() -> (
     p = player();
     global_hunt:'active' = false;
