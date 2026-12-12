@@ -51,17 +51,26 @@ cmd_gear() -> (
     p = player();
     if(!p, return());
     
-    run('give ' + p~'name' + ' minecraft:netherite_sword[minecraft:custom_name={text:"Плазменный клинок",color:"aqua",italic:false},minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:attack_damage",id:"hunt:blade_dmg",amount:15,operation:"add_value",slot:"mainhand"},{type:"minecraft:attack_speed",id:"hunt:blade_spd",amount:2.0,operation:"add_value",slot:"mainhand"}],minecraft:enchantment_glint_override=true] 1');
-    
+    run('give ' + p~'name' + ' minecraft:netherite_sword[' +
+        'minecraft:custom_name={text:"Плазменный клинок",color:"aqua",italic:false},' +
+        'minecraft:unbreakable={},' +
+        'minecraft:enchantments={levels:{"minecraft:sharpness":5}},' +
+        'minecraft:attribute_modifiers=[' +
+            '{type:"minecraft:attack_damage",id:"hunt:blade_dmg",amount:15,operation:"add_value",slot:"mainhand"},' +
+            '{type:"minecraft:attack_speed",id:"hunt:blade_spd",amount:2.0,operation:"add_value",slot:"mainhand"}' +
+        '],' +
+        'minecraft:enchantment_glint_override=true] 1');
+
     run('give ' + p~'name' + ' minecraft:netherite_helmet[minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:armor",id:"hunt:helm_armor",amount:10,operation:"add_value",slot:"head"},{type:"minecraft:armor_toughness",id:"hunt:helm_tough",amount:5,operation:"add_value",slot:"head"}]] 1');
     run('give ' + p~'name' + ' minecraft:netherite_chestplate[minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:armor",id:"hunt:chest_armor",amount:15,operation:"add_value",slot:"chest"},{type:"minecraft:armor_toughness",id:"hunt:chest_tough",amount:8,operation:"add_value",slot:"chest"}]] 1');
     run('give ' + p~'name' + ' minecraft:netherite_leggings[minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:armor",id:"hunt:legs_armor",amount:12,operation:"add_value",slot:"legs"},{type:"minecraft:armor_toughness",id:"hunt:legs_tough",amount:6,operation:"add_value",slot:"legs"}]] 1');
     run('give ' + p~'name' + ' minecraft:netherite_boots[minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:armor",id:"hunt:boots_armor",amount:8,operation:"add_value",slot:"feet"},{type:"minecraft:armor_toughness",id:"hunt:boots_tough",amount:4,operation:"add_value",slot:"feet"}]] 1');
     
+    modify(p, 'tag', 'plasma_blade');
+    
     sound('ui.toast.challenge_complete', pos(p), 1.0, 0.5, 'player');
-    print(p, format('#55FFFF [СИСТЕМА] ', '#FFFFFF Снаряжение для выживания выдано.'));
+    print(p, format('Снаряжение для выживания выдано'));
 );
-
 cmd_start() -> (
     p = player();
     if(!p, return());
