@@ -52,7 +52,7 @@ cmd_release() -> (
     if(e, (
         delete(global_puppet_targets, uuid);
         if(e~'type' != 'player',
-            modify(e, 'nbt_merge', '{NoAI:0b}');
+            modify(e, 'nbt_merge', '{NoAI:0b,Silent:0b}');
         ,
             run('effect clear ' + e~'name' + ' blindness');
             run('effect clear ' + e~'name' + ' slowness');
@@ -71,7 +71,7 @@ cmd_release_all() -> (
         e = entity(uuid);
         if(e,
             if(e~'type' != 'player',
-                modify(e, 'nbt_merge', '{NoAI:0b}');
+                modify(e, 'nbt_merge', '{NoAI:0b,Silent:0b}');
             ,
                 run('effect clear ' + e~'name' + ' blindness');
                 run('effect clear ' + e~'name' + ' slowness');
@@ -125,7 +125,7 @@ __on_player_breaks_block(p, pos) -> (
     if(has(global_puppet_targets, p~'uuid'), return('cancel'));
 );
 
-__on_player_places_block(p, it, h, pos, f) -> (
+__on_player_places_block(p, it, h, pos) -> (
     if(has(global_puppet_targets, p~'uuid'), return('cancel'));
 );
 
