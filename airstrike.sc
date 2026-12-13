@@ -1,6 +1,7 @@
 __config() -> {
     'scope' -> 'global',
     'stay_loaded' -> true,
+    'command_permission' -> 2,
     'commands' -> {
         'airstrike <x> <z>' -> 'cmd_airstrike',
         'airstrike_here <rad> <count> <delay> <pwr>' -> 'cmd_airstrike_here',
@@ -393,6 +394,12 @@ cmd_cluster_here() -> (
 
 __on_player_uses_item(player, item, hand) -> (
     if(hand != 'mainhand', return());
+    
+    if(player~'permission_level' < 2,
+        display_title(player, 'actionbar', format('c [СИСТЕМА] ', 'w НЕТ ПРАВ ОПЕРАТОРА'), 0, 20, 5);
+        return('cancel');
+    );
+    
     nbt = item:2;
     if(!nbt, return());
     comps = nbt:'components';
