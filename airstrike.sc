@@ -395,11 +395,6 @@ cmd_cluster_here() -> (
 __on_player_uses_item(player, item, hand) -> (
     if(hand != 'mainhand', return());
     
-    if(player~'permission_level' < 2,
-        display_title(player, 'actionbar', format('c [СИСТЕМА] ', 'w НЕТ ПРАВ ОПЕРАТОРА'), 0, 20, 5);
-        return('cancel');
-    );
-    
     nbt = item:2;
     if(!nbt, return());
     comps = nbt:'components';
@@ -407,13 +402,10 @@ __on_player_uses_item(player, item, hand) -> (
     custom_data = comps:'minecraft:custom_data';
     if(!custom_data, return());
     
-    cd_end = global_cd:(player~'name') || 0;
-    if(tick_time() < cd_end, (
-        display_title(player, 'actionbar', format('r [ПЕРЕЗАРЯДКА] ','c Подождите...'), 0, 20, 5);
-        return('cancel');
-    ));
-    
     if(custom_data:'as_targeter', (
+        if(player~'permission_level' < 2, ( display_title(player, 'actionbar', format('c [СИСТЕМА] ', 'w НЕТ ПРАВ ОПЕРАТОРА'), 0, 20, 5); return('cancel'); ));
+        if(tick_time() < (global_cd:(player~'name') || 0), ( display_title(player, 'actionbar', format('r [ПЕРЕЗАРЯДКА] ','c Подождите...'), 0, 20, 5); return('cancel'); ));
+        
         tr = query(player, 'trace', 140, 'blocks');
         if(tr, (
             bp = pos(tr);
@@ -428,6 +420,9 @@ __on_player_uses_item(player, item, hand) -> (
     ));
     
     if(custom_data:'as_launcher', (
+        if(player~'permission_level' < 2, ( display_title(player, 'actionbar', format('c [СИСТЕМА] ', 'w НЕТ ПРАВ ОПЕРАТОРА'), 0, 20, 5); return('cancel'); ));
+        if(tick_time() < (global_cd:(player~'name') || 0), ( display_title(player, 'actionbar', format('r [ПЕРЕЗАРЯДКА] ','c Подождите...'), 0, 20, 5); return('cancel'); ));
+        
         tr = query(player, 'trace', 150, 'entities');
         sp = pos(player);
         sx = sp:0; sy = sp:1 + 1.5; sz = sp:2;
@@ -466,12 +461,18 @@ __on_player_uses_item(player, item, hand) -> (
     ));
     
     if(custom_data:'as_nuke', (
+        if(player~'permission_level' < 2, ( display_title(player, 'actionbar', format('c [СИСТЕМА] ', 'w НЕТ ПРАВ ОПЕРАТОРА'), 0, 20, 5); return('cancel'); ));
+        if(tick_time() < (global_cd:(player~'name') || 0), ( display_title(player, 'actionbar', format('r [ПЕРЕЗАРЯДКА] ','c Подождите...'), 0, 20, 5); return('cancel'); ));
+        
         cmd_nuke_here();
         global_cd:(player~'name') = tick_time() + 600;
         return('cancel');
     ));
     
     if(custom_data:'as_cluster', (
+        if(player~'permission_level' < 2, ( display_title(player, 'actionbar', format('c [СИСТЕМА] ', 'w НЕТ ПРАВ ОПЕРАТОРА'), 0, 20, 5); return('cancel'); ));
+        if(tick_time() < (global_cd:(player~'name') || 0), ( display_title(player, 'actionbar', format('r [ПЕРЕЗАРЯДКА] ','c Подождите...'), 0, 20, 5); return('cancel'); ));
+        
         cmd_cluster_here();
         global_cd:(player~'name') = tick_time() + 200;
         return('cancel');
