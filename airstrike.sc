@@ -17,13 +17,13 @@ global_bar_id = 0;
 global_rad_zone(cx, cy, cz, r, duration) -> (
     if(duration <= 0, return());
     for(entity_area('living', [cx, cy, cz], [r, r, r]), ent = _;
-        if(ent~'type' == 'player',
+        if(ent~'type' == 'player', (
             modify(ent, 'effect', 'wither', 60, 1, false, false);
             modify(ent, 'effect', 'hunger', 60, 2, false, false);
             modify(ent, 'effect', 'nausea', 100, 0, false, false);
-        ,
+        ), (
             run('damage @e[uuid=' + ent~'uuid' + ',limit=1] 2 minecraft:magic');
-        );
+        ));
     );
     particle('dust{"color":[0.1,1.0,0.1],"scale":3.0}', [cx, cy+2, cz], 50, r, 2, r, 0);
     schedule(20, _(cx, cy, cz, r, duration) -> global_rad_zone(cx, cy, cz, r, duration - 1), cx, cy, cz, r, duration);
@@ -51,10 +51,10 @@ global_nuke_boom(rx, ry, rz) -> (
                 px = rx + cos(ang) * dist;
                 pz = rz + sin(ang) * dist;
                 py = top('terrain', floor(px), 0, floor(pz));
-                if(air([px, py, pz]),
+                if(air([px, py, pz]), (
                     particle('flame', [px, py, pz], 1, 0, 0, 0, 0);
                     if(rand(5) == 0, set([floor(px), py, floor(pz)], 'fire'));
-                );
+                ));
             );
         ), rx, ry, rz, ang);
     );
@@ -62,31 +62,37 @@ global_nuke_boom(rx, ry, rz) -> (
     for(shape('sphere', 30), vec = _;
         bp = [floor(rx + vec:0), floor(ry + vec:1), floor(rz + vec:2)];
         bname = block(bp);
-        if(!air(bp) && bname != 'bedrock' && bname != 'end_portal_frame' && bname != 'obsidian' && bname != 'command_block' && bname != 'repeating_command_block' && bname != 'chain_command_block',
+        if(!air(bp) && bname != 'bedrock' && bname != 'end_portal_frame' && bname != 'obsidian' && bname != 'command_block' && bname != 'repeating_command_block' && bname != 'chain_command_block', (
             d3 = sqrt(vec:0^2 + vec:1^2 + vec:2^2);
             if(d3 > 27.0 && rand(4) == 0,
                 set(bp, 'magma_block');
             ,
                 set(bp, 'air');
             );
-        );
+        ));
     );
     
     for(entity_area('living', [rx, ry, rz], [35, 35, 35]), ent = _;
         dist = sqrt((pos(ent):0 - rx)^2 + (pos(ent):2 - rz)^2);
-        if(dist < 35,
+        if(dist < 35, (
             run('damage @e[uuid=' + ent~'uuid' + ',limit=1] ' + max(10, 100 - dist*2) + ' minecraft:explosion');
             d = max(0.1, dist);
             modify(ent, 'motion', [(pos(ent):0 - rx)/d * 4, 2.5, (pos(ent):2 - rz)/d * 4]);
-        );
+        ));
     );
     
     global_rad_zone(rx, ry, rz, 30, 15);
 );
 
 global_homing_tick(x, y, z, target, pwr, life) -> (
-    if(life <= 0, global_as_boom(x, y, z, pwr); return());
-    if(!target || !query(target, 'health'), global_as_boom(x, y, z, pwr); return());
+    if(life <= 0, (
+        global_as_boom(x, y, z, pwr);
+        return();
+    ));
+    if(!target || !query(target, 'health'), (
+        global_as_boom(x, y, z, pwr);
+        return();
+    ));
     
     t_pos = pos(target) + [0, 1, 0];
     dx = t_pos:0 - x;
@@ -96,7 +102,7 @@ global_homing_tick(x, y, z, target, pwr, life) -> (
     
     if(dist < 2.0,
         global_as_boom(x, y, z, pwr);
-    ,
+    , (
         nx = x + (dx/dist) * 3.5;
         ny = y + (dy/dist) * 3.5;
         nz = z + (dz/dist) * 3.5;
@@ -107,7 +113,7 @@ global_homing_tick(x, y, z, target, pwr, life) -> (
         sound('entity.firework_rocket.fly', [x, y, z], 1.0, 1.0, 'player');
         
         schedule(1, _(nx, ny, nz, target, pwr, life) -> global_homing_tick(nx, ny, nz, target, pwr, life - 1), nx, ny, nz, target, pwr, life - 1);
-    );
+    ));
 );
 
 global_homing_rocket(sx, sy, sz, target, pwr) -> (
@@ -156,15 +162,15 @@ global_napalm_strike(cx, cy, cz, r) -> (
         fx = floor(cx + (rand(r*20)/10) - r);
         fz = floor(cz + (rand(r*20)/10) - r);
         fy = top('terrain', fx, 0, fz);
-        if(air([fx, fy, fz]) && !air([fx, fy-1, fz]),
+        if(air([fx, fy, fz]) && !air([fx, fy-1, fz]), (
             set([fx, fy, fz], 'fire');
-        );
+        ));
     );
     
     for(entity_area('living', [cx, cy, cz], [r, r, r]), ent = _;
-        if(ent~'type' == 'player',
+        if(ent~'type' == 'player', (
             modify(ent, 'effect', 'slowness', 200, 1, false, false);
-        );
+        ));
         run('damage @e[uuid=' + ent~'uuid' + ',limit=1] 10 minecraft:on_fire');
     );
     
@@ -193,22 +199,22 @@ global_as_boom(rx, ry, rz, pwr) -> (
     for(entity_area('living', [rx, ry, rz], [p*2, p*2, p*2]), ent = _;
         run('damage @e[uuid=' + ent~'uuid' + ',limit=1] ' + (p*5.5) + ' minecraft:explosion');
         dist = sqrt((pos(ent):0 - rx)^2 + (pos(ent):2 - rz)^2);
-        if(dist < p*2.2,
+        if(dist < p*2.2, (
             d = max(0.1, dist);
             modify(ent, 'motion', [(pos(ent):0 - rx)/d * 1.5, 0.85, (pos(ent):2 - rz)/d * 1.5]);
-        );
+        ));
     );
     
     for(shape('sphere', p), vec = _;
         bp = [floor(rx + vec:0), floor(ry + vec:1), floor(rz + vec:2)];
         bname = block(bp);
-        if(!air(bp) && bname != 'bedrock' && bname != 'obsidian' && bname != 'command_block',
+        if(!air(bp) && bname != 'bedrock' && bname != 'obsidian' && bname != 'command_block', (
             if(sqrt(vec:0^2 + vec:1^2 + vec:2^2) > (p - 1.1) && rand(3) == 0,
                 set(bp, 'magma_block');
             ,
                 set(bp, 'air');
             );
-        );
+        ));
     );
 );
 
@@ -283,7 +289,7 @@ __on_player_uses_item(player, item, hand) -> (
         return('cancel');
     ));
     
-    if(custom_data:'as_launcher',
+    if(custom_data:'as_launcher', (
         tr = query(player, 'trace', 150, 'entities');
         sp = pos(player);
         sx = sp:0; sy = sp:1 + 1.5; sz = sp:2;
@@ -298,22 +304,23 @@ __on_player_uses_item(player, item, hand) -> (
             run('shake ' + player~'name' + ' 0.6 8 2');
             global_homing_rocket(sx, sy, sz, target, 4);
             display_title(player, 'actionbar', format('g [РАКЕТНИЦА] ЦЕЛЬ ЗАХВАЧЕНА!'), 0, 20, 5);
-        , (
+        ), (
             display_title(player, 'actionbar', format('c [РАКЕТНИЦА] ЦЕЛЬ НЕ НАЙДЕНА!'), 0, 20, 5);
         ));
+        
         global_cd:(player~'name') = tick_time() + 40;
         return('cancel');
-    );
+    ));
     
-    if(custom_data:'as_nuke',
+    if(custom_data:'as_nuke', (
         cmd_nuke_here();
         global_cd:(player~'name') = tick_time() + 600;
         return('cancel');
-    );
+    ));
     
-    if(custom_data:'as_cluster',
+    if(custom_data:'as_cluster', (
         cmd_cluster_here();
         global_cd:(player~'name') = tick_time() + 200;
         return('cancel');
-    );
+    ));
 );
