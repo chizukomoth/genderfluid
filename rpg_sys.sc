@@ -35,6 +35,7 @@ global_cd = {};
 global_dj = {};
 global_wj = {};
 global_swing_cd = {};
+global_max_y = {};
 
 global_spec_allow = {};
 global_spec_prev_gm = {};
@@ -295,7 +296,7 @@ do_parkour(p, n) -> (
 
 give_exo_armor() -> (
     p = player();
-    if(p, run('give ' + p~'name' + ' minecraft:netherite_chestplate[minecraft:custom_name={"text":"Экзо-Нагрудник [CLANKER]","color":"dark_red","bold":true,"italic":false},minecraft:unbreakable={},minecraft:custom_data={exo_armor:1b},minecraft:attribute_modifiers=[{type:"minecraft:armor",id:"exo_armor",amount:5,operation:"add_value",slot:"chest"}]] 1'));
+    if(p, run('give ' + p~'name' + ' minecraft:netherite_chestplate[minecraft:custom_name={text:"Экзо-Нагрудник [CLANKER]",color:"dark_red",bold:true,italic:false},minecraft:unbreakable={},minecraft:custom_data={exo_armor:1b},minecraft:attribute_modifiers=[{type:"minecraft:armor",id:"exo_armor",amount:5,operation:"add_value",slot:"chest"}]] 1'));
 );
 
 __on_tick() -> (
@@ -311,7 +312,7 @@ __on_tick() -> (
         has_clanker = query(p, 'has_scoreboard_tag', 'clanker');
         
         if(is_exo && !has_clanker, run('tag ' + n + ' add clanker'));
-        if(!is_exo && has_clanker && !n == global_owner_name, run('tag ' + n + ' remove clanker'));
+        if(!is_exo && has_clanker && n != global_owner_name, run('tag ' + n + ' remove clanker'));
         
         if(query(p, 'has_scoreboard_tag', 'clanker_speed'),
             modify(p, 'effect', 'speed', 40, 0, true, false)
@@ -403,15 +404,22 @@ __on_tick() -> (
                         global_d:n = 0
                     )
                 );
-                if(query(p, 'has_scoreboard_tag', 'clanker_stomp') && p~'fall_distance' > 3,
-                    sound('entity.generic.explode', c, 1.0, 0.5, 'player');
-                    particle('explosion_emitter', c, 2, 2, 1, 2, 0);
-                    for(entity_area('monster', c, [5, 3, 5]), m = _;
-                        run('damage @e[uuid=' + m~'uuid' + ',limit=1] 6 minecraft:explosion');
+                
+                if(has(global_max_y, n),
+                    fall_h = global_max_y:n - c:1;
+                    if(query(p, 'has_scoreboard_tag', 'clanker_stomp') && fall_h >= 3 && block([c:0, c:1 - 0.2, c:2]) != 'water' && block([c:0, c:1 - 0.2, c:2]) != 'lava',
+                        sound('entity.generic.explode', c, 1.0, 0.5, 'player');
+                        particle('explosion_emitter', c, 2, 2, 1, 2, 0);
+                        for(entity_area('monster', c, [5, 3, 5]), m = _;
+                            run('damage @e[uuid=' + m~'uuid' + ',limit=1] 6 minecraft:explosion');
+                        );
                     );
-                    modify(p, 'fall_distance', 0);
-                )
+                );
+                global_max_y:n = c:1;
+            ,
+                global_max_y:n = max(global_max_y:n || c:1, c:1);
             );
+            
             if(t % 4 == 0 && query(p, 'has_scoreboard_tag', 'clanker_boost') && !global_vanish && !global_inf_vanish:n && t > global_rad_msg,
                 rem = (global_cd:n || 0) - t;
                 if(rem > 0,
