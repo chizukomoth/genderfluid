@@ -3,6 +3,7 @@ __config() -> {
     'stay_loaded' -> true,
     'commands' -> {
         '' -> 'give_rpg_items',
+        'exo' -> 'give_exo_armor',
         'spec add <target>' -> 'spec_add',
         'spec remove <target>' -> 'spec_remove',
         'spec list' -> 'spec_list'
@@ -19,6 +20,7 @@ global_rad_cd = 0;
 global_rad_msg = 0;
 global_rad_clk = 0;
 global_has_rad = false;
+global_owner_name = 'l0lzzet';
 
 global_inf_vanish = {};
 global_inf_cd = {};
@@ -32,6 +34,7 @@ global_d = {};
 global_cd = {};
 global_dj = {};
 global_wj = {};
+global_swing_cd = {};
 
 global_spec_allow = {};
 global_spec_prev_gm = {};
@@ -122,10 +125,11 @@ spec_toggle(p) -> (
         sound('block.conduit.deactivate', c, 1.0, 1.6, 'player')
     )
 );
+
 rad_force_off(p, reason) -> (
     if(global_vanish,
         global_vanish = false;
-        run('vanish off l0lzzet');
+        run('vanish off ' + global_owner_name);
         run('bossbar set rad_bar players');
         global_rad_cd = tick_time() + 400;
         global_rad_msg = tick_time() + 40;
@@ -146,14 +150,14 @@ rad_toggle(p) -> (
     t = tick_time();
     if(t < global_rad_clk, return());
     global_rad_clk = t + 6;
-    if(p~'name' != 'l0lzzet',
+    if(p~'name' != global_owner_name,
         run('damage ' + p~'name' + ' 3');
         modify(p, 'effect', 'poison', 80, 1);
         modify(p, 'effect', 'nausea', 120, 0);
         sound('block.sculk_sensor.clicking', pos(p), 1, 2, 'player');
         sound('block.lava.extinguish', pos(p), 0.6, 1.5, 'player');
         particle('sculk_charge_pop', [pos(p):0, pos(p):1 + 1, pos(p):2], 20, 0.4, 0.5, 0.4, 0.08);
-        display_title(p, 'actionbar', format('a [☢] ОПАСНО // ', 'w ИЗОТОП ПРИВЯЗАН К ', 'a l0lzzet'), 0, 40, 10);
+        display_title(p, 'actionbar', format('a [☢] ОПАСНО // ', 'w ИЗОТОП ПРИВЯЗАН К ', 'a ' + global_owner_name), 0, 40, 10);
         return()
     );
     if(global_vanish,
@@ -163,14 +167,14 @@ rad_toggle(p) -> (
     rem = global_rad_cd - t;
     if(0 >= rem && global_rad_charge >= 40,
         global_vanish = true;
-        run('vanish on l0lzzet');
+        run('vanish on ' + global_owner_name);
         c = pos(p);
         particle('sculk_soul', [c:0, c:1 + 1, c:2], 15, 0.4, 0.4, 0.4, 0.04);
         sound('block.conduit.deactivate', c, 1.0, 1.7, 'player');
         schedule(2, _() -> if(global_vanish,
             run('bossbar set rad_bar color ' + (if(global_rad_charge > 60, 'green', 'red')));
             run('bossbar set rad_bar value ' + global_rad_charge);
-            run('bossbar set rad_bar players l0lzzet')
+            run('bossbar set rad_bar players ' + global_owner_name)
         )),
     rem > 0,
         global_rad_msg = t + 35;
@@ -224,6 +228,7 @@ inf_rad_toggle(p) -> (
     sound('block.conduit.deactivate', c, 1.0, 1.7, 'player');
     display_title(p, 'actionbar', format('#72EFDD [☢] ', 'w СТАБИЛЬНЫЙ ИЗОТОП АКТИВЕН ', 'a // НЕВИДИМЫЙ'), 0, 35, 10)
 );
+
 install_chip(p, it, h) -> (
     if(!query(p, 'has_scoreboard_tag', 'clanker'),
         run('damage ' + p~'name' + ' 2');
@@ -231,15 +236,23 @@ install_chip(p, it, h) -> (
         display_title(p, 'actionbar', format('w Ты че, ', 'r тупой? ', 'w Зачем в себя чип пихать...'), 0, 40, 10);
         return()
     );
-    m = if(str(it) ~ 'boost_chip', ['clanker_boost', 'РЫВОК'],
-           str(it) ~ 'djump_chip', ['clanker_djump', 'ДВОЙНОЙ ПРЫЖОК'],
+    comps = it:2:'components':'minecraft:custom_data';
+    if(!comps, return());
+    
+    m = if(comps:'boost_chip', ['clanker_boost', 'РЫВОК'],
+           comps:'djump_chip', ['clanker_djump', 'ДВОЙНОЙ ПРЫЖОК'],
+           comps:'speed_chip', ['clanker_speed', 'УСКОРЕНИЕ'],
+           comps:'shield_chip', ['clanker_shield', 'ЭНЕРГОЩИТ'],
+           comps:'stomp_chip', ['clanker_stomp', 'ТЯЖЕЛАЯ ПОСТУПЬ'],
            ['clanker_wall', 'МАГНИТНЫЕ ЗАЦЕПЫ']);
+           
     if(query(p, 'has_scoreboard_tag', m:0),
         display_title(p, 'actionbar', format('r [SYS] ERROR ', 'w // МОДУЛЬ УЖЕ УСТАНОВЛЕН'), 0, 30, 5);
         return()
     );
     run('tag ' + p~'name' + ' add ' + m:0);
-    inventory_set(p, if(h == 'mainhand', p~'selected_slot', 40), it:1 - 1, it:0, it:2);
+    slot = if(h == 'mainhand', p~'selected_slot', 40);
+    inventory_set(p, slot, it:1 - 1, it:0, it:2);
     sound('block.beacon.activate', pos(p), 1, 2, 'player');
     display_title(p, 'actionbar', format('r [SYS] ', 'w МОДУЛЬ УСТАНОВЛЕН ', 'r // ', m:1), 0, 40, 10)
 );
@@ -273,11 +286,16 @@ do_parkour(p, n) -> (
     if(!air(c + [fx, 0.8, fz]) && b1 != 'water' && b1 != 'lava' && air(c + [fx, 1.8, fz]),
         sound('item.armor.equip_leather', c, 0.8, 0.75, 'player');
         loop(6, t = _;
-            schedule(t, _(outer(p), outer(fx), outer(fz), outer(t)) ->
-                if(p, modify(p, 'motion', [if(t >= 4, fx*0.65, 0), 0.28, if(t >= 4, fz*0.65, 0)]))
-            )
+            schedule(t, _(p, fx, fz, t) -> 
+                if(p, modify(p, 'motion', [if(t >= 4, fx*0.65, 0), 0.28, if(t >= 4, fz*0.65, 0)])),
+            p, fx, fz, t)
         )
     )
+);
+
+give_exo_armor() -> (
+    p = player();
+    if(p, run('give ' + p~'name' + ' minecraft:netherite_chestplate[minecraft:custom_name={"text":"Экзо-Нагрудник [CLANKER]","color":"dark_red","bold":true,"italic":false},minecraft:unbreakable={},minecraft:custom_data={exo_armor:1b},minecraft:attribute_modifiers=[{type:"minecraft:armor",id:"exo_armor",amount:5,operation:"add_value",slot:"chest"}]] 1'));
 );
 
 __on_tick() -> (
@@ -287,8 +305,30 @@ __on_tick() -> (
         c = pos(p);
         h1 = p~'holds';
         h2 = inventory_get(p, 40);
+        
+        chest = inventory_get(p, 38);
+        is_exo = (chest != null && chest:2 != null && chest:2:'components':'minecraft:custom_data':'exo_armor' == 1);
+        has_clanker = query(p, 'has_scoreboard_tag', 'clanker');
+        
+        if(is_exo && !has_clanker, run('tag ' + n + ' add clanker'));
+        if(!is_exo && has_clanker && !n == global_owner_name, run('tag ' + n + ' remove clanker'));
+        
+        if(query(p, 'has_scoreboard_tag', 'clanker_speed'),
+            modify(p, 'effect', 'speed', 40, 0, true, false)
+        );
+        
+        if(query(p, 'has_scoreboard_tag', 'clanker_shield') && p~'sneaking' && t % 20 == 0,
+            modify(p, 'effect', 'resistance', 40, 2, false, false);
+            for(entity_area('monster', c, [4, 4, 4]), m = _;
+                modify(m, 'effect', 'slowness', 40, 2, false, false);
+                modify(m, 'motion', [(pos(m):0 - c:0), 0.5, (pos(m):2 - c:2)]);
+            );
+            particle('end_rod', c, 5, 2, 1, 2, 0.1)
+        );
+        
         has_inf = (h1 != null && h1:2 != null && h1:2:'components':'minecraft:custom_data':'rad_amulet_inf' == 1) ||
                   (h2 != null && h2:2 != null && h2:2:'components':'minecraft:custom_data':'rad_amulet_inf' == 1);
+                  
         if(p~'gamemode_id' != 3 && global_spec_active:n,
             delete(global_spec_active, n)
         );
@@ -304,7 +344,7 @@ __on_tick() -> (
         if(t % 5 == 0 && global_inf_vanish:n && !has_inf,
             inf_rad_off(p, 'unequip')
         );
-        if(n == 'l0lzzet',
+        if(n == global_owner_name,
             if(t % 10 == 0,
                 global_has_rad = (h1 != null && h1:2 != null && h1:2:'components':'minecraft:custom_data':'rad_amulet' == 1) ||
                                  (h2 != null && h2:2 != null && h2:2:'components':'minecraft:custom_data':'rad_amulet' == 1)
@@ -318,7 +358,7 @@ __on_tick() -> (
                         if(global_rad_charge == 60, run('bossbar set rad_bar color red'));
                         if(t % 10 == 0,
                             for(player('all'), oth = _;
-                                if(oth~'name' != 'l0lzzet' && 4.5 > sqrt((pos(oth):0 - c:0)^2 + (pos(oth):2 - c:2)^2),
+                                if(oth~'name' != global_owner_name && 4.5 > sqrt((pos(oth):0 - c:0)^2 + (pos(oth):2 - c:2)^2),
                                     sound('block.sculk_sensor.clicking', pos(oth), 0.35, 2.0, 'player')
                                 )
                             )
@@ -362,6 +402,14 @@ __on_tick() -> (
                         sound('block.iron.step', c, 0.2, 1.2, 'player');
                         global_d:n = 0
                     )
+                );
+                if(query(p, 'has_scoreboard_tag', 'clanker_stomp') && p~'fall_distance' > 3,
+                    sound('entity.generic.explode', c, 1.0, 0.5, 'player');
+                    particle('explosion_emitter', c, 2, 2, 1, 2, 0);
+                    for(entity_area('monster', c, [5, 3, 5]), m = _;
+                        run('damage @e[uuid=' + m~'uuid' + ',limit=1] 6 minecraft:explosion');
+                    );
+                    modify(p, 'fall_distance', 0);
                 )
             );
             if(t % 4 == 0 && query(p, 'has_scoreboard_tag', 'clanker_boost') && !global_vanish && !global_inf_vanish:n && t > global_rad_msg,
@@ -380,29 +428,28 @@ __on_tick() -> (
         global_pz:n = c:2
     )
 );
+
 __on_player_uses_item(p, it, h) -> (
-    if(it && it:2 != null && it:2:'components':'minecraft:custom_data':'spec_eye' == 1,
-        spec_toggle(p);
-        return('cancel')
-    );
-    if(it && it:2 != null && it:2:'components':'minecraft:custom_data':'rad_amulet_inf' == 1,
-        inf_rad_toggle(p);
-        return()
-    );
-    if(it && str(it) ~ 'rad_amulet', rad_toggle(p); return());
-    if(it && it:0 == 'clock' && str(it) ~ '_chip', install_chip(p, it, h))
+    if(it && it:2 != null,
+        comps = it:2:'components':'minecraft:custom_data';
+        if(comps,
+            if(comps:'spec_eye' == 1, spec_toggle(p); return('cancel'));
+            if(comps:'rad_amulet_inf' == 1, inf_rad_toggle(p); return());
+            if(comps:'rad_amulet' == 1, rad_toggle(p); return());
+            if(it:0 == 'clock' && (comps:'boost_chip' || comps:'djump_chip' || comps:'wall_chip' || comps:'speed_chip' || comps:'shield_chip' || comps:'stomp_chip'), install_chip(p, it, h))
+        )
+    )
 );
 
 __on_player_right_clicks_block(p, it, h, b, f, v) -> (
-    if(it && it:2 != null && it:2:'components':'minecraft:custom_data':'spec_eye' == 1,
-        spec_toggle(p);
-        return('cancel')
-    );
-    if(it && it:2 != null && it:2:'components':'minecraft:custom_data':'rad_amulet_inf' == 1,
-        inf_rad_toggle(p);
-        return()
-    );
-    if(it && str(it) ~ 'rad_amulet', rad_toggle(p))
+    if(it && it:2 != null,
+        comps = it:2:'components':'minecraft:custom_data';
+        if(comps,
+            if(comps:'spec_eye' == 1, spec_toggle(p); return('cancel'));
+            if(comps:'rad_amulet_inf' == 1, inf_rad_toggle(p); return());
+            if(comps:'rad_amulet' == 1, rad_toggle(p))
+        )
+    )
 );
 
 __on_player_jumps(p) -> (
@@ -423,8 +470,9 @@ __on_player_jumps(p) -> (
 
 __on_player_swings_hand(p, h) -> (
     n = p~'name';
+    t = tick_time();
     if(global_rb:n && p~'sneaking',
-        if(tick_time() - (global_rb_t:n || 0) > 5,
+        if(t - (global_rb_t:n || 0) > 5,
             rb = global_rb:n;
             run('team leave @e[tag=rb_' + n + ']');
             modify(rb, 'clear_tag', 'rb_' + n);
@@ -436,7 +484,10 @@ __on_player_swings_hand(p, h) -> (
         );
         return()
     );
-    if(air([pos(p):0, pos(p):1 - 0.3, pos(p):2]) && block(pos(p)) != 'water', do_parkour(p, n))
+    if(t > (global_swing_cd:n || 0) && air([pos(p):0, pos(p):1 - 0.3, pos(p):2]) && block(pos(p)) != 'water',
+        global_swing_cd:n = t + 10;
+        do_parkour(p, n)
+    )
 );
 
 __on_player_starts_sneaking(p) -> (
@@ -456,10 +507,10 @@ __on_player_takes_damage(p, a, s, e) -> (
 
 __on_player_attacks_entity(p, e) -> (
     n = p~'name';
-    if((n == 'l0lzzet' && global_vanish) || global_inf_vanish:n,
+    if((n == global_owner_name && global_vanish) || global_inf_vanish:n,
         c = pos(p);
         ep = pos(e);
-        if(n == 'l0lzzet' && global_vanish, global_rad_charge = max(0, global_rad_charge - 20));
+        if(n == global_owner_name && global_vanish, global_rad_charge = max(0, global_rad_charge - 20));
         particle('sculk_soul', [c:0, c:1 + 1.0, c:2], 22, 0.35, 0.5, 0.35, 0.04);
         particle('ominous_spawning', [c:0, c:1 + 1.1, c:2], 15, 0.4, 0.5, 0.4, 0.05);
         loop(8, k = _;
@@ -493,13 +544,13 @@ __on_player_attacks_entity(p, e) -> (
         return('cancel')
     );
     if(e~'type' != 'player',
-        schedule(1, _(outer(e)) ->
+        schedule(1, _(e) ->
             if(e~'removed' || 0 >= e~'health',
                 c = pos(e);
                 particle('soul', [c:0, c:1 + 0.5, c:2], 5, 0.2, 0.3, 0.2, 0.04);
                 sound('block.amethyst_block.chime', c, 0.7, 1.4, 'player')
-            )
-        )
+            ),
+        e)
     )
 );
 
@@ -507,11 +558,14 @@ give_rpg_items() -> (
     pl = player();
     if(pl,
         nm = pl~'name';
-        run('give ' + nm + ' minecraft:ender_eye[minecraft:custom_name={"text":"Око Спектатора","color":"green","bold":true,"italic":false},minecraft:enchantment_glint_override=true,minecraft:custom_data={spec_eye:1b}] 1');
-        run('give ' + nm + ' minecraft:nether_star[minecraft:custom_model_data={floats:[1450704.0]},minecraft:custom_name={"text":"Радиоактивный амулет","color":"green","bold":true,"italic":false},minecraft:custom_data={rad_amulet:1b}] 1');
-        run('give ' + nm + ' minecraft:nether_star[minecraft:custom_model_data={floats:[1450704.0]},minecraft:custom_name={"text":"Стабильный изотоп","color":"aqua","bold":true,"italic":false},minecraft:custom_data={rad_amulet_inf:1b}] 1');
-        run('give ' + nm + ' minecraft:clock[minecraft:custom_name={"text":"Модуль: Рывок","color":"red","bold":true,"italic":false},minecraft:custom_data={boost_chip:1b}] 1');
-        run('give ' + nm + ' minecraft:clock[minecraft:custom_name={"text":"Модуль: Двойной прыжок","color":"red","bold":true,"italic":false},minecraft:custom_data={djump_chip:1b}] 1');
-        run('give ' + nm + ' minecraft:clock[minecraft:custom_name={"text":"Модуль: Магнитные зацепы","color":"red","bold":true,"italic":false},minecraft:custom_data={wall_chip:1b}] 1')
+        run('give ' + nm + ' minecraft:ender_eye[minecraft:custom_name={text:"Око Спектатора",color:"green",bold:true,italic:false},minecraft:enchantment_glint_override=true,minecraft:custom_data={spec_eye:1b}] 1');
+        run('give ' + nm + ' minecraft:nether_star[minecraft:custom_model_data={floats:[1450704.0]},minecraft:custom_name={text:"Радиоактивный амулет",color:"green",bold:true,italic:false},minecraft:custom_data={rad_amulet:1b}] 1');
+        run('give ' + nm + ' minecraft:nether_star[minecraft:custom_model_data={floats:[1450704.0]},minecraft:custom_name={text:"Стабильный изотоп",color:"aqua",bold:true,italic:false},minecraft:custom_data={rad_amulet_inf:1b}] 1');
+        run('give ' + nm + ' minecraft:clock[minecraft:custom_name={text:"Модуль: Рывок",color:"red",bold:true,italic:false},minecraft:custom_data={boost_chip:1b}] 1');
+        run('give ' + nm + ' minecraft:clock[minecraft:custom_name={text:"Модуль: Двойной прыжок",color:"red",bold:true,italic:false},minecraft:custom_data={djump_chip:1b}] 1');
+        run('give ' + nm + ' minecraft:clock[minecraft:custom_name={text:"Модуль: Магнитные зацепы",color:"red",bold:true,italic:false},minecraft:custom_data={wall_chip:1b}] 1');
+        run('give ' + nm + ' minecraft:clock[minecraft:custom_name={text:"Модуль: Ускорение",color:"blue",bold:true,italic:false},minecraft:custom_data={speed_chip:1b}] 1');
+        run('give ' + nm + ' minecraft:clock[minecraft:custom_name={text:"Модуль: Энергощит",color:"gold",bold:true,italic:false},minecraft:custom_data={shield_chip:1b}] 1');
+        run('give ' + nm + ' minecraft:clock[minecraft:custom_name={text:"Модуль: Тяжелая поступь",color:"dark_gray",bold:true,italic:false},minecraft:custom_data={stomp_chip:1b}] 1')
     )
 );
