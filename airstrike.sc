@@ -357,6 +357,40 @@ cmd_cluster_wand() -> (
     if(p, run('give ' + p~'name' + ' minecraft:fire_charge[minecraft:custom_name={text:"Кассетный Маяк",color:"red",bold:true,italic:false},minecraft:enchantment_glint_override=true,minecraft:custom_data={as_cluster:1b}] 1'));
 );
 
+cmd_nuke_here() -> (
+    p = player();
+    if(p, (
+        px = pos(p):0; py = pos(p):1; pz = pos(p):2;
+        global_bar_id = (global_bar_id + 1) % 1000;
+        bar = 'nuke_warn_' + global_bar_id;
+        run('bossbar add ' + bar + ' {"text":"ВНИМАНИЕ: ЯДЕРНЫЙ УДАР","color":"red"}');
+        run('bossbar set ' + bar + ' max 100');
+        run('bossbar set ' + bar + ' players @a');
+        for(range(10), w = _;
+            schedule(w * 10, _(bar, w, px, py, pz) -> (
+                run('bossbar set ' + bar + ' value ' + (100 - w*10));
+                sound('block.note_block.pling', [px, py, pz], 5.0, 0.5, 'player');
+                if(w == 9, (
+                    run('bossbar remove ' + bar);
+                    global_nuke_boom(px, py, pz);
+                ));
+            ), bar, w, px, py, pz);
+        );
+    ));
+);
+
+cmd_cluster_here() -> (
+    p = player();
+    if(p, (
+        px = pos(p):0; py = pos(p):1; pz = pos(p):2;
+        for(range(5), i = _;
+            schedule(i * 10, _(px, py, pz) -> (
+                global_cluster_rocket(px + rand(20) - 10, py + 100, pz + rand(20) - 10, px, py, pz);
+            ), px, py, pz);
+        );
+    ));
+);
+
 __on_player_uses_item(player, item, hand) -> (
     if(hand != 'mainhand', return());
     nbt = item:2;
