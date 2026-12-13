@@ -427,8 +427,23 @@ __on_player_uses_item(player, item, hand) -> (
         
         target = if(tr, tr, null);
         if(!target, (
-            dist_ent = entity_area('living', pos(player), 100.0);
-            if(dist_ent, target = dist_ent:0);
+            dist_ent = entity_area('living', pos(player), [100.0, 100.0, 100.0]);
+            if(dist_ent, (
+                nearest = null;
+                min_d = 999999;
+                p_pos = pos(player);
+                for(dist_ent, e = _;
+                    if(e != player, (
+                        e_pos = pos(e);
+                        d = sqrt((e_pos:0-p_pos:0)^2 + (e_pos:1-p_pos:1)^2 + (e_pos:2-p_pos:2)^2);
+                        if(d < min_d, (
+                            min_d = d;
+                            nearest = e;
+                        ));
+                    ));
+                );
+                if(nearest, target = nearest);
+            ));
         ));
         
         if(target, (
