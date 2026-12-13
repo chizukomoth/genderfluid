@@ -81,7 +81,7 @@ global_as_curve_rocket(sx, sy, sz, tx, ty, tz, arc, steps, pwr) -> (
     sound('entity.firework_rocket.launch', [sx, sy, sz], 2.5, 0.7, 'player');
     
     loop(st + 1, i = _;
-        schedule(i, _(outer(sx), outer(sy), outer(sz), outer(mx), outer(my), outer(mz), outer(tx), outer(ty), outer(tz), outer(st), outer(i), outer(pwr)) -> (
+        schedule(i, _(sx, sy, sz, mx, my, mz, tx, ty, tz, st, i, pwr) -> (
             t = i / st;
             u = 1 - t;
             nx = u*u*sx + 2*u*t*mx + t*t*tx;
@@ -94,7 +94,7 @@ global_as_curve_rocket(sx, sy, sz, tx, ty, tz, arc, steps, pwr) -> (
             particle('end_rod', [nx, ny, nz], 2, 0.05, 0.05, 0.05, 0);
             
             if(i == st, global_as_boom(tx, ty, tz, pwr));
-        ));
+        ), sx, sy, sz, mx, my, mz, tx, ty, tz, st, i, pwr);
     );
 );
 
@@ -112,7 +112,7 @@ global_airstrike(x, z, rad, count, delay, pwr) -> (
     run('tellraw @a ["",{"text":"[АОС] ","color":"red","bold":true},{"text":"Внимание! Ожидается авиаудар по координатам: ","color":"white"},{"text":"X: ' + cx + ', Z: ' + cz + '","color":"yellow","bold":true},{"text":". Срочно покиньте зону прилёта!","color":"white"}]');
     
     loop(16, w = _;
-        schedule(w * 5, _(outer(cx), outer(cy), outer(cz), outer(r), outer(w)) -> (
+        schedule(w * 5, _(cx, cy, cz, r, w) -> (
             for(range(0, 360, 15), ang = _;
                 px = cx + cos(ang) * r;
                 pz = cz + sin(ang) * r;
@@ -123,11 +123,11 @@ global_airstrike(x, z, rad, count, delay, pwr) -> (
                 particle('end_rod', [cx+0.5, cy+h, cz+0.5], 1, 0, 0, 0, 0);
             );
             if(w % 3 == 0, run('shake at ' + cx + ' ' + cy + ' ' + cz + ' 50 0.45 12 1'));
-        ));
+        ), cx, cy, cz, r, w);
     );
     
     loop(cnt, i = _;
-        schedule(80 + i * del + floor(rand(3)), _(outer(cx), outer(cz), outer(r), outer(pw)) -> (
+        schedule(80 + i * del + floor(rand(3)), _(cx, cz, r, pw) -> (
             ang = rand(360);
             dist = sqrt(rand(1000)/1000) * r;
             tx = cx + cos(ang) * dist;
@@ -139,7 +139,7 @@ global_airstrike(x, z, rad, count, delay, pwr) -> (
             sy = ty + 75;
             
             global_as_curve_rocket(sx, sy, sz, tx, ty, tz, 15, 22, pw);
-        ));
+        ), cx, cz, r, pw);
     );
 );
 
