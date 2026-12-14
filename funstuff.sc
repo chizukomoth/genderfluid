@@ -8,7 +8,7 @@ __config() -> {
     'command_permission' -> 2
 };
 
-global_screens = {};
+global_gui = {};
 
 give_cigar() -> (
     p = player();
@@ -67,42 +67,7 @@ __on_player_uses_item(p, item, hand) -> (
             target = data:'gift_for';
             author = data:'gift_from';
             if(n == target || n == author || p~'permission_level' >= 2, (
-                scr = create_screen(p, 'generic_9x3', 'Распаковка подарка', _(screen, player, action, sdata) -> (
-                    if(action == 'close', (
-                        n2 = player~'name';
-                        gui = global_screens:n2;
-                        if(gui && gui:'scr' == screen, (
-                            delete(global_screens, n2);
-                            slot = gui:'slot';
-                            item = inventory_get(player, slot);
-                            if(item && item:2, (
-                                comps = item:2:'components';
-                                if(!comps, comps = {});
-                                data = comps:'minecraft:custom_data';
-                                if(data && data:'new_year_gift', (
-                                    items = [];
-                                    for(range(27), i = _,
-                                        it = inventory_get(screen, i);
-                                        if(it, (
-                                            entry = {'id' -> it:0, 'count' -> it:1};
-                                            if(it:2, put(entry, 'components', it:2));
-                                            items += entry;
-                                        ))
-                                    );
-                                    
-                                    if(length(items) == 0, (
-                                        inventory_set(player, slot, 0, 'air');
-                                        sound('entity.item.pickup', pos(player), 1.0, 1.0, 'player');
-                                    ), (
-                                        put(data, 'items', items);
-                                        put(comps, 'minecraft:custom_data', data);
-                                        inventory_set(player, slot, 1, item:0, item:2);
-                                    ));
-                                ));
-                            ));
-                        ));
-                    ));
-                ));
+                scr = create_screen(p, 'generic_9x3', 'Распаковка подарка');
                 items = data:'items';
                 if(items, (
                     i = 0;
@@ -113,60 +78,14 @@ __on_player_uses_item(p, item, hand) -> (
                         ))
                     );
                 ));
-                global_screens:n = {'type' -> 'unpack', 'slot' -> p~'selected_slot', 'scr' -> scr};
+                global_gui:n = {'type' -> 'unpack', 'slot' -> p~'selected_slot', 'scr' -> scr};
             ), (
                 display_title(p, 'actionbar', format('c [ПОДАРОК] ', 'w Этот подарок не для вас!'), 0, 40, 5);
                 sound('entity.villager.no', pos(p), 1.0, 1.0, 'player');
             ));
             return('cancel');
         ), (
-            scr = create_screen(p, 'generic_9x3', 'Упаковка подарка', _(screen, player, action, sdata) -> (
-                if(action == 'close', (
-                    n2 = player~'name';
-                    gui = global_screens:n2;
-                    if(gui && gui:'scr' == screen, (
-                        delete(global_screens, n2);
-                        slot = gui:'slot';
-                        item = inventory_get(player, slot);
-                        if(item && item:2, (
-                            comps = item:2:'components';
-                            if(!comps, comps = {});
-                            data = comps:'minecraft:custom_data';
-                            if(data && data:'new_year_gift', (
-                                items = [];
-                                for(range(26), i = _,
-                                    it = inventory_get(screen, i);
-                                    if(it, (
-                                        entry = {'id' -> it:0, 'count' -> it:1};
-                                        if(it:2, put(entry, 'components', it:2));
-                                        items += entry;
-                                    ))
-                                );
-                                
-                                put(data, 'items', items);
-                                
-                                name_tag = inventory_get(screen, 26);
-                                if(name_tag && name_tag:2, (
-                                    target = name_tag:2:'components':'minecraft:custom_name';
-                                    if(!target, target = name_tag:2:'components':'minecraft:item_name');
-                                    if(target, (
-                                        if(is_map(target), target = target:'text');
-                                        put(data, 'sealed', true);
-                                        put(data, 'gift_for', str(target));
-                                        put(data, 'gift_from', n2);
-                                        put(comps, 'minecraft:custom_name', {'text' -> 'Подарок (Для ' + target + ')', 'color' -> 'red', 'bold' -> true, 'italic' -> false});
-                                    ));
-                                ));
-                                
-                                put(comps, 'minecraft:custom_data', data);
-                                inventory_set(player, slot, 1, item:0, item:2);
-                                sound('block.ender_chest.close', pos(player), 1.0, 1.0, 'player');
-                            ));
-                        ));
-                    ));
-                ));
-            ));
-            
+            scr = create_screen(p, 'generic_9x3', 'Упаковка подарка');
             items = data:'items';
             if(items, (
                 i = 0;
@@ -177,8 +96,74 @@ __on_player_uses_item(p, item, hand) -> (
                     ))
                 );
             ));
-            global_screens:n = {'type' -> 'pack', 'slot' -> p~'selected_slot', 'scr' -> scr};
+            global_gui:n = {'type' -> 'pack', 'slot' -> p~'selected_slot', 'scr' -> scr};
             return('cancel');
+        ));
+    ));
+);
+
+__on_player_closes_screen(p, screen) -> (
+    n = p~'name';
+    gui = global_gui:n;
+    if(!gui || gui:'scr' != screen, return());
+    
+    slot = gui:'slot';
+    delete(global_gui, n);
+    
+    item = inventory_get(p, slot);
+    if(!item || !item:2, return());
+    comps = item:2:'components';
+    if(!comps, comps = {});
+    data = comps:'minecraft:custom_data';
+    if(!data || !data:'new_year_gift', return());
+    
+    if(gui:'type' == 'pack', (
+        items = [];
+        for(range(26), i = _;
+            it = inventory_get(screen, i);
+            if(it, (
+                entry = {'id' -> it:0, 'count' -> it:1};
+                if(it:2, put(entry, 'components', it:2));
+                items += entry;
+            ))
+        );
+        
+        put(data, 'items', items);
+        
+        name_tag = inventory_get(screen, 26);
+        if(name_tag && name_tag:2, (
+            target = name_tag:2:'components':'minecraft:custom_name';
+            if(!target, target = name_tag:2:'components':'minecraft:item_name');
+            if(target, (
+                if(is_map(target), target = target:'text');
+                put(data, 'sealed', true);
+                put(data, 'gift_for', str(target));
+                put(data, 'gift_from', n);
+                put(comps, 'minecraft:custom_name', {'text' -> 'Подарок (Для ' + target + ')', 'color' -> 'red', 'bold' -> true, 'italic' -> false});
+            ));
+        ));
+        
+        put(comps, 'minecraft:custom_data', data);
+        inventory_set(p, slot, 1, item:0, item:2);
+        sound('block.ender_chest.close', pos(p), 1.0, 1.0, 'player');
+    ), gui:'type' == 'unpack', (
+        items = [];
+        for(range(27), i = _;
+            it = inventory_get(screen, i);
+            if(it, (
+                entry = {'id' -> it:0, 'count' -> it:1};
+                if(it:2, put(entry, 'components', it:2));
+                items += entry;
+            ))
+        );
+        
+        if(length(items) == 0, (
+            inventory_set(p, slot, 0, 'air');
+            sound('entity.item.pickup', pos(p), 1.0, 1.0, 'player');
+        ), (
+            put(data, 'items', items);
+            put(comps, 'minecraft:custom_data', data);
+            inventory_set(p, slot, 1, item:0, item:2);
         ));
     ));
 );
