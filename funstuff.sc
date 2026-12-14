@@ -33,28 +33,29 @@ __on_player_uses_item(p, item, hand) -> (
         slot = p~'selected_slot';
         
         for(range(30), i = _;
-            schedule(i, _(p) -> (
+            schedule(i, _(p, i) -> (
                 if(p, (
                     h_pos = pos(p) + [0, 1.4, 0];
                     lk = p~'look';
                     
-                    // Спавним дым на разных дистанциях впереди, чтобы он летел струей
-                    for(range(4), offset = _;
-                        dist = 0.5 + offset * 0.5; // 0.5, 1.0, 1.5, 2.0 блока впереди
-                        sp = h_pos + [lk:0 * dist, lk:1 * dist, lk:2 * dist];
-                        
-                        // Разброс 0.05, чтобы не разлеталось по сторонам
-                        particle('campfire_cosy_smoke', sp, 2, 0.05, 0.05, 0.05, 0.01);
-                        particle('large_smoke', sp, 1, 0.05, 0.05, 0.05, 0.01);
-                    );
+                    // Каждый тик спавним частицы всё дальше и дальше по линии взгляда
+                    dist = i * 0.15; 
+                    sp = h_pos + [lk:0 * dist, lk:1 * dist, lk:2 * dist];
                     
-                    if(i % 3 == 0, (
+                    // Спавним клубы дыма с разбросом 0.2, но со скоростью 0 (чтобы не разлетались)
+                    if(i % 2 == 0, (
+                        particle('campfire_cosy_smoke', sp, 5, 0.2, 0.2, 0.2, 0);
+                        particle('large_smoke', sp, 2, 0.2, 0.2, 0.2, 0);
+                    ));
+                    
+                    // Огонек и пепел у самого рта
+                    if(i < 8, (
                         tip = h_pos + [lk:0 * 0.3, lk:1 * 0.3, lk:2 * 0.3];
                         particle('flame', tip, 1, 0, 0, 0, 0);
-                        particle('ash', tip, 1, 0.1, 0.1, 0.1, 0.01);
+                        if(rand(3) == 0, particle('ash', tip, 1, 0.1, 0.1, 0.1, 0));
                     ));
                 ))
-            ), p);
+            ), p, i);
         );
         
         sound('entity.pufferfish.blow_out', pos(p), 1.0, 0.5, 'player');
