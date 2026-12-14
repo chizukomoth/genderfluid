@@ -37,8 +37,10 @@ get_preset(name) -> (
 );
 
 is_ghost_stick(it) -> (
-    if(!it || !it:2, return(false));
-    cd = it:2:'components':'minecraft:custom_data';
+    if(!it, return(false));
+    tag = it:2;
+    if(!tag, return(false));
+    cd = tag:'components':'minecraft:custom_data';
     cd && cd:'ghost_toggle' == 1
 );
 
@@ -159,13 +161,6 @@ __on_tick() -> (
 );
 
 __on_player_uses_item(p, it, h) -> (
-    if(is_ghost_stick(it), (
-        try_toggle(p);
-        return('cancel');
-    ));
-);
-
-__on_player_right_clicks_block(p, it, b, f, hv, h) -> (
     if(is_ghost_stick(it), (
         try_toggle(p);
         return('cancel');
