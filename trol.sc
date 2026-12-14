@@ -165,7 +165,7 @@ __on_player_uses_item(p, it, h) -> (
     ));
 );
 
-__on_player_right_clicks_block(p, it, b, f, hv) -> (
+__on_player_right_clicks_block(p, it, b, f, hv, h) -> (
     if(is_ghost_stick(it), (
         try_toggle(p);
         return('cancel');
