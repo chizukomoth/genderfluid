@@ -1,7 +1,26 @@
 __config() -> {
     'scope' -> 'global',
-    'stay_loaded' -> true
+    'stay_loaded' -> true,
+    'commands' -> {
+        'cigar' -> 'give_cigar',
+        'gift' -> 'give_gift'
+    },
+    'command_permission' -> 2
 };
+
+give_cigar() -> (
+    p = player();
+    if(p, (
+        run('give ' + p~'name' + ' minecraft:stick[minecraft:max_stack_size=1,minecraft:item_model="minecraft:goat_horn",minecraft:enchantment_glint_override=1b,minecraft:custom_name={text:"Рог-сигара",italic:0b,color:"green"},minecraft:lore=[{text:"Гадээм",italic:0b,color:"dark_gray"}],minecraft:use_cooldown={seconds:5.0,cooldown_group:"custom:cigar"},minecraft:consumable={consume_seconds:1.5,animation:"toot_horn",sound:"minecraft:intentionally_empty",has_consume_particles:0b},minecraft:custom_data={fun_cigar:1b}] 1');
+    ));
+);
+
+give_gift() -> (
+    p = player();
+    if(p, (
+        run('give ' + p~'name' + ' minecraft:bundle[minecraft:item_model="minecraft:red_shulker_box",minecraft:custom_name={text:"Новогодний Подарок",italic:0b,color:"red",bold:1b},minecraft:custom_data={new_year_gift:1b}] 1');
+    ));
+);
 
 __on_player_uses_item(p, item, hand) -> (
     if(hand != 'mainhand', return());
@@ -12,10 +31,12 @@ __on_player_uses_item(p, item, hand) -> (
     data = comps:'minecraft:custom_data';
     if(!data, return());
     
-    n = p~'name';
     pos_p = pos(p);
+    n = p~'name';
     
     if(data:'fun_cigar', (
+        slot = p~'selected_slot';
+        
         for(range(30), i = _;
             schedule(i, _(p) -> (
                 if(p, (
@@ -30,8 +51,14 @@ __on_player_uses_item(p, item, hand) -> (
                 ))
             ), p);
         );
+        
+        sound('entity.pufferfish.blow_out', pos_p, 1.0, 0.5, 'player');
         sound('block.fire.extinguish', pos_p, 0.5, 1.5, 'player');
         display_title(p, 'actionbar', format('a *пых* *пых*'), 0, 40, 5);
+        
+        schedule(30, _(p, slot, nbt) -> (
+            if(p, inventory_set(p, slot, 1, 'minecraft:stick', nbt));
+        ), p, slot, nbt);
     ));
     
     if(data:'new_year_gift', (
