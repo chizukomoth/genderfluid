@@ -146,8 +146,7 @@ __on_player_disconnects(p, reason) -> (
 __on_tick() -> (
     t = tick_time();
     
-    for(player('all'), (
-        p = _;
+    for(player('all'), _(p) -> (
         n = p~'name';
         
         if(has(global_smoking, n) && global_smoking:n > t, (
@@ -193,24 +192,24 @@ __on_tick() -> (
         ));
     ));
     
-    for(global_held, (
-        n = _;
+    for(keys(global_held), _(n) -> (
         uuid = global_held:n;
         p = player(n);
-        if(!p, (delete(global_held, n); continue();));
+        if(!p, (delete(global_held, n); return();));
         
         hitbox = entity(uuid);
-        if(!hitbox || hitbox~'removed', (delete(global_held, n); continue();));
+        if(!hitbox || hitbox~'removed', (delete(global_held, n); return();));
         
         lk = p~'look';
         h_pos = pos(p) + [0, 1.2, 0];
         target_pos = h_pos + [lk:0 * 1.5, lk:1 * 1.5, lk:2 * 1.5];
         
         modify(hitbox, 'pos', target_pos);
+        
+        if(t % 5 == 0, particle('end_rod', target_pos, 1, 0, 0, 0, 0));
     ));
     
-    for(global_thrown, (
-        uuid = _;
+    for(keys(global_thrown), _(uuid) -> (
         owner = global_thrown:uuid;
         hitbox = entity(uuid);
         vis_uuid = global_visuals:uuid;
@@ -223,11 +222,11 @@ __on_tick() -> (
             delete(global_thrown, uuid);
             delete(global_immune, uuid);
             delete(global_vel, uuid);
-            continue();
+            return();
         ));
         
         vel = global_vel:uuid;
-        if(!vel, (delete(global_thrown, uuid); continue();));
+        if(!vel, (delete(global_thrown, uuid); return();));
         
         e_pos = pos(hitbox);
         new_pos = e_pos + vel;
@@ -262,8 +261,7 @@ __on_tick() -> (
         
         if(t > (global_immune:uuid || 0), (
             targets = entity_area('living', new_pos, [1.2, 1.2, 1.2]);
-            for(targets, (
-                t_ent = _;
+            for(targets, _(t_ent) -> (
                 t_uuid = t_ent~'uuid';
                 
                 if(t_uuid != owner && t_ent~'name' != owner && query(t_ent, 'health') > 0, (
@@ -286,7 +284,6 @@ __on_tick() -> (
                     delete(global_thrown, uuid);
                     delete(global_immune, uuid);
                     delete(global_vel, uuid);
-                    break();
                 ));
             ));
         ));
