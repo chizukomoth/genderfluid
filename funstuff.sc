@@ -57,7 +57,8 @@ __on_player_uses_item(p, item, hand) -> (
             sound('entity.wither.spawn', pos(p), 1.0, 0.5, 'player');
         ));
         
-        for(range(10), _(i) -> (
+        loop(10, (
+            i = _;
             schedule(i, _(p, i) -> (
                 if(p, (
                     h_pos = pos(p) + [0, 1.4, 0];
@@ -98,7 +99,8 @@ __on_player_uses_item(p, item, hand) -> (
 
 __on_tick() -> (
     t = tick_time();
-    for(player('all'), _(p) -> (
+    for(player('all'), (
+        p = _;
         n = p~'name';
         if(global_cancer:n && query(p, 'health') > 0, (
             h_pos = pos(p) + [0, 1.2, 0];
@@ -122,7 +124,7 @@ __on_tick() -> (
                 run('damage ' + n + ' 2 minecraft:magic');
                 
                 mouth_pos = pos(p) + [0, 1.5, 0];
-                for(range(8), _(i) -> (
+                loop(8, (
                     particle('dust{"color":[0.7,0.0,0.0],"scale":1.2}', mouth_pos, 3, 0.2, 0.2, 0.2, 0.05);
                     particle('smoke', mouth_pos, 2, 0.2, 0.2, 0.2, 0.02);
                 ));
