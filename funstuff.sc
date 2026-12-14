@@ -1,10 +1,28 @@
 __config() -> {
     'scope' -> 'global',
-    'stay_loaded' -> true
+    'stay_loaded' -> true,
+    'commands' -> {
+        'cigar' -> 'give_cigar',
+        'gift' -> 'give_gift'
+    },
+    'command_permission' -> 2
 };
 
-global_pack = {};
-global_unpack = {};
+global_gui = {};
+
+give_cigar() -> (
+    p = player();
+    if(p, (
+        run('give ' + p~'name' + ' minecraft:stick[minecraft:max_stack_size=1,minecraft:item_model="minecraft:goat_horn",minecraft:enchantment_glint_override=1b,minecraft:custom_name={text:"Рог-сигара",italic:0b,color:"green"},minecraft:lore=[{text:"Гадээм",italic:0b,color:"dark_gray"}],minecraft:use_cooldown={seconds:5.0,cooldown_group:"custom:cigar"},minecraft:consumable={consume_seconds:1.5,animation:"toot_horn",sound:"minecraft:intentionally_empty",has_consume_particles:0b},minecraft:custom_data={fun_cigar:1b}] 1');
+    ));
+);
+
+give_gift() -> (
+    p = player();
+    if(p, (
+        run('give ' + p~'name' + ' minecraft:paper[minecraft:item_model="minecraft:red_shulker_box",minecraft:max_stack_size=1,minecraft:custom_name={text:"Новогодний Подарок",italic:0b,color:"red",bold:1b},minecraft:custom_data={new_year_gift:1b}] 1');
+    ));
+);
 
 __on_player_uses_item(p, item, hand) -> (
     if(hand != 'mainhand', return());
@@ -48,18 +66,18 @@ __on_player_uses_item(p, item, hand) -> (
             target = data:'gift_for';
             author = data:'gift_from';
             if(p~'name' == target || p~'name' == author || p~'permission_level' >= 2, (
-                inv = inventory_new(27, 'Вскрытие подарка');
-                contents = comps:'minecraft:bundle_contents';
-                if(contents, (
+                inv = inventory_new(27, 'Распаковка подарка');
+                items = data:'items';
+                if(items, (
                     i = 0;
-                    for(contents, c = _;
+                    for(items, it = _;
                         if(i < 27, (
-                            inventory_set(inv, i, c:'count', c:'id', c:'components');
+                            inventory_set(inv, i, it:'count', it:'id', it:'components');
                             i += 1;
                         ))
                     );
                 ));
-                global_unpack:(p~'name') = {slot: p~'selected_slot', inv: inv};
+                global_gui:(p~'name') = {type: 'unpack', slot: p~'selected_slot', inv: inv};
                 inventory_open(p, inv);
             ), (
                 display_title(p, 'actionbar', format('c [ПОДАРОК] ', 'w Этот подарок не для вас!'), 0, 40, 5);
@@ -68,76 +86,86 @@ __on_player_uses_item(p, item, hand) -> (
             return('cancel');
         ), (
             inv = inventory_new(27, 'Упаковка подарка');
-            contents = comps:'minecraft:bundle_contents';
-            if(contents, (
+            items = data:'items';
+            if(items, (
                 i = 0;
-                for(contents, c = _;
+                for(items, it = _;
                     if(i < 26, (
-                        inventory_set(inv, i, c:'count', c:'id', c:'components');
+                        inventory_set(inv, i, it:'count', it:'id', it:'components');
                         i += 1;
                     ))
                 );
             ));
-            global_pack:(p~'name') = {slot: p~'selected_slot', inv: inv};
+            global_gui:(p~'name') = {type: 'pack', slot: p~'selected_slot', inv: inv};
             inventory_open(p, inv);
             return('cancel');
         ));
     ));
 );
 
-__on_player_closes_screen(p, inv) -> (
+__on_player_closes_screen(p, screen) -> (
     n = p~'name';
-    pack_data = global_pack:n;
-    if(pack_data && pack_data:'inv' == inv, (
-        delete(global_pack, n);
-        slot = pack_data:'slot';
-        item = inventory_get(p, slot);
-        if(!item, return());
-        comps = item:2:'components';
-        if(!comps, comps = {});
-        
-        contents = [];
+    gui = global_gui:n;
+    if(!gui || gui:'inv' != screen, return());
+    delete(global_gui, n);
+    
+    slot = gui:'slot';
+    item = inventory_get(p, slot);
+    if(!item || !item:2, return());
+    comps = item:2:'components';
+    if(!comps, comps = {});
+    data = comps:'minecraft:custom_data';
+    if(!data || !data:'new_year_gift', return());
+    
+    inv = gui:'inv';
+    
+    if(gui:'type' == 'pack', (
+        items = [];
         for(range(26), i = _;
-            c = inventory_get(inv, i);
-            if(c, (
-                entry = {id: c:0, count: c:1};
-                if(c:2, put(entry, 'components', c:2));
-                contents += entry;
+            it = inventory_get(inv, i);
+            if(it, (
+                entry = {id: it:0, count: it:1};
+                if(it:2, put(entry, 'components', it:2));
+                items += entry;
             ))
         );
         
-        put(comps, 'minecraft:bundle_contents', contents);
+        put(data, 'items', items);
         
         name_tag = inventory_get(inv, 26);
-        target = null;
         if(name_tag && name_tag:2, (
             target = name_tag:2:'components':'minecraft:custom_name';
             if(!target, target = name_tag:2:'components':'minecraft:item_name');
+            if(target, (
+                if(is_map(target), target = target:'text');
+                put(data, 'sealed', 1b);
+                put(data, 'gift_for', str(target));
+                put(data, 'gift_from', n);
+                put(comps, 'minecraft:custom_name', {text:"Подарок (Для: " + target + ")", color:"red", bold:1b, italic:0b});
+            ));
         ));
         
-        data = comps:'minecraft:custom_data';
-        if(!data, data = {});
-        put(data, 'sealed', 1b);
-        put(data, 'gift_from', n);
-        if(target, (
-            if(is_map(target), target = target:'text');
-            put(data, 'gift_for', str(target));
-        ));
         put(comps, 'minecraft:custom_data', data);
-        
-        if(target, (
-            put(comps, 'minecraft:custom_name', {text:"Новогодний Подарок (Для: " + target + ")", color:"red", bold:1b, italic:0b});
-        ));
-        
         inventory_set(p, slot, 1, item:0, item:2);
         sound('block.ender_chest.close', pos(p), 1.0, 1.0, 'player');
-    ));
-    
-    unpack_data = global_unpack:n;
-    if(unpack_data && unpack_data:'inv' == inv, (
-        delete(global_unpack, n);
-        slot = unpack_data:'slot';
-        inventory_set(p, slot, 0, 'air');
-        sound('block.ender_chest.close', pos(p), 1.0, 1.0, 'player');
+    ), gui:'type' == 'unpack', (
+        items = [];
+        for(range(27), i = _;
+            it = inventory_get(inv, i);
+            if(it, (
+                entry = {id: it:0, count: it:1};
+                if(it:2, put(entry, 'components', it:2));
+                items += entry;
+            ))
+        );
+        
+        if(length(items) == 0, (
+            inventory_set(p, slot, 0, 'air');
+            sound('entity.item.pickup', pos(p), 1.0, 1.0, 'player');
+        ), (
+            put(data, 'items', items);
+            put(comps, 'minecraft:custom_data', data);
+            inventory_set(p, slot, 1, item:0, item:2);
+        ));
     ));
 );
