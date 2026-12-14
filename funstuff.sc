@@ -192,7 +192,7 @@ __on_tick() -> (
         ));
     ));
     
-    for(keys(global_held), _(n) -> (
+    for(global_held, _(n) -> (
         uuid = global_held:n;
         p = player(n);
         if(!p, (delete(global_held, n); return();));
@@ -209,7 +209,7 @@ __on_tick() -> (
         if(t % 5 == 0, particle('end_rod', target_pos, 1, 0, 0, 0, 0));
     ));
     
-    for(keys(global_thrown), _(uuid) -> (
+    for(global_thrown, _(uuid) -> (
         owner = global_thrown:uuid;
         hitbox = entity(uuid);
         vis_uuid = global_visuals:uuid;
@@ -271,9 +271,11 @@ __on_tick() -> (
                     
                     if(item_id ~ 'sword' || item_id ~ 'axe' || item_id ~ 'trident', (
                         dmg = 10;
-                    ), item_id ~ 'stone' || item_id ~ 'cobblestone' || item_id ~ 'deepslate' || item_id ~ '_ore' || item_id ~ 'anvil', (
-                        dmg = 5;
-                    ));
+                    ), 
+                        if(item_id ~ 'stone' || item_id ~ 'cobblestone' || item_id ~ 'deepslate' || item_id ~ '_ore' || item_id ~ 'anvil', (
+                            dmg = 5;
+                        ))
+                    );
                     
                     run('damage @e[uuid=' + t_uuid + ',limit=1] ' + dmg + ' minecraft:thrown');
                     
