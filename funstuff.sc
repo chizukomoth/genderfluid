@@ -105,13 +105,20 @@ __on_player_uses_item(p, item, hand) -> (
 __on_player_closes_screen(p, screen) -> (
     n = p~'name';
     gui = global_gui:n;
-    if(!gui || gui:'scr' != screen, return());
-    
-    slot = gui:'slot';
+    if(!gui, return());
     delete(global_gui, n);
     
+    slot = gui:'slot';
     item = inventory_get(p, slot);
-    if(!item || !item:2, return());
+    
+    if(!item || !item:2 || item:0 != 'paper', (
+        for(range(27), i = _,
+            it = inventory_get(screen, i);
+            if(it, run('give ' + n + ' ' + it:0 + ' ' + it:1 + ' ' + str(it:2)));
+        );
+        return();
+    ));
+    
     comps = item:2:'components';
     if(!comps, comps = {});
     data = comps:'minecraft:custom_data';
