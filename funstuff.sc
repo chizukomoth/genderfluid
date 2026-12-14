@@ -38,18 +38,20 @@ __on_player_uses_item(p, item, hand) -> (
                     h_pos = pos(p) + [0, 1.4, 0];
                     lk = p~'look';
                     
-                    sp = h_pos + [lk:0 * 0.5, lk:1 * 0.5, lk:2 * 0.5];
-                    
-                    dX = lk:0 * 0.1;
-                    dY = lk:1 * 0.1;
-                    dZ = lk:2 * 0.1;
-                    
-                    particle('campfire_cosy_smoke', sp, 2, dX, dY, dZ, 0.05);
-                    particle('large_smoke', sp, 1, dX, dY, dZ, 0.05);
+                    // Спавним дым на разных дистанциях впереди, чтобы он летел струей
+                    for(range(4), offset = _;
+                        dist = 0.5 + offset * 0.5; // 0.5, 1.0, 1.5, 2.0 блока впереди
+                        sp = h_pos + [lk:0 * dist, lk:1 * dist, lk:2 * dist];
+                        
+                        // Разброс 0.05, чтобы не разлеталось по сторонам
+                        particle('campfire_cosy_smoke', sp, 2, 0.05, 0.05, 0.05, 0.01);
+                        particle('large_smoke', sp, 1, 0.05, 0.05, 0.05, 0.01);
+                    );
                     
                     if(i % 3 == 0, (
-                        particle('flame', h_pos + [lk:0 * 0.2, lk:1 * 0.2, lk:2 * 0.2], 1, 0, 0, 0, 0);
-                        particle('ash', sp, 1, dX, dY, dZ, 0.05);
+                        tip = h_pos + [lk:0 * 0.3, lk:1 * 0.3, lk:2 * 0.3];
+                        particle('flame', tip, 1, 0, 0, 0, 0);
+                        particle('ash', tip, 1, 0.1, 0.1, 0.1, 0.01);
                     ));
                 ))
             ), p);
