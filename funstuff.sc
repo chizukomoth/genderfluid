@@ -38,15 +38,18 @@ __on_player_uses_item(p, item, hand) -> (
                     h_pos = pos(p) + [0, 1.4, 0];
                     lk = p~'look';
                     
-                    sp = h_pos + [lk:0 * 1.2, lk:1 * 1.2, lk:2 * 1.2];
-                    tip = h_pos + [lk:0 * 0.4, lk:1 * 0.4, lk:2 * 0.4];
+                    sp = h_pos + [lk:0 * 0.5, lk:1 * 0.5, lk:2 * 0.5];
                     
-                    particle('campfire_signal_smoke', sp, 8, 0.2, 0.2, 0.2, 0.05);
-                    particle('large_smoke', sp, 5, 0.2, 0.2, 0.2, 0.05);
+                    dX = lk:0 * 0.1;
+                    dY = lk:1 * 0.1;
+                    dZ = lk:2 * 0.1;
+                    
+                    particle('campfire_cosy_smoke', sp, 2, dX, dY, dZ, 0.05);
+                    particle('large_smoke', sp, 1, dX, dY, dZ, 0.05);
                     
                     if(i % 3 == 0, (
-                        particle('flame', tip, 1, 0, 0, 0, 0);
-                        particle('ash', sp, 2, 0.2, 0.2, 0.2, 0.05);
+                        particle('flame', h_pos + [lk:0 * 0.2, lk:1 * 0.2, lk:2 * 0.2], 1, 0, 0, 0, 0);
+                        particle('ash', sp, 1, dX, dY, dZ, 0.05);
                     ));
                 ))
             ), p);
