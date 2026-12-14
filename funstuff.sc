@@ -77,7 +77,7 @@ __on_player_uses_item(p, item, hand) -> (
                         ))
                     );
                 ));
-                global_gui:(p~'name') = {type: 'unpack', slot: p~'selected_slot', inv: inv};
+                global_gui:(p~'name') = {'type' -> 'unpack', 'slot' -> p~'selected_slot', 'inv' -> inv};
                 inventory_open(p, inv);
             ), (
                 display_title(p, 'actionbar', format('c [ПОДАРОК] ', 'w Этот подарок не для вас!'), 0, 40, 5);
@@ -96,7 +96,7 @@ __on_player_uses_item(p, item, hand) -> (
                     ))
                 );
             ));
-            global_gui:(p~'name') = {type: 'pack', slot: p~'selected_slot', inv: inv};
+            global_gui:(p~'name') = {'type' -> 'pack', 'slot' -> p~'selected_slot', 'inv' -> inv};
             inventory_open(p, inv);
             return('cancel');
         ));
@@ -124,7 +124,7 @@ __on_player_closes_screen(p, screen) -> (
         for(range(26), i = _;
             it = inventory_get(inv, i);
             if(it, (
-                entry = {id: it:0, count: it:1};
+                entry = {'id' -> it:0, 'count' -> it:1};
                 if(it:2, put(entry, 'components', it:2));
                 items += entry;
             ))
@@ -141,7 +141,7 @@ __on_player_closes_screen(p, screen) -> (
                 put(data, 'sealed', true);
                 put(data, 'gift_for', str(target));
                 put(data, 'gift_from', n);
-                put(comps, 'minecraft:custom_name', {text:"Подарок (Для: " + target + ")", color:"red", bold:true, italic:false});
+                put(comps, 'minecraft:custom_name', {'text' -> 'Подарок (Для ' + target + ')', 'color' -> 'red', 'bold' -> true, 'italic' -> false});
             ));
         ));
         
@@ -153,7 +153,7 @@ __on_player_closes_screen(p, screen) -> (
         for(range(27), i = _;
             it = inventory_get(inv, i);
             if(it, (
-                entry = {id: it:0, count: it:1};
+                entry = {'id' -> it:0, 'count' -> it:1};
                 if(it:2, put(entry, 'components', it:2));
                 items += entry;
             ))
