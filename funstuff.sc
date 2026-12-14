@@ -70,7 +70,7 @@ __on_player_uses_item(p, item, hand) -> (
             run('bossbar set cancer_bar_' + n + ' value 100');
             run('bossbar set cancer_bar_' + n + ' players ' + n);
             
-            run('tellraw ' + n + ' [{"text":"[ДИАГНОЗ] ","color":"dark_red","bold":true},{"text":"Вы слишком много курили. У вас развился ","color":"white"},{"text":"РАК ЛЕГКИХ!","color":"red","bold":true},{"text":" Выпейте молоко, чтобы вылечиться.","color":"gray"}]');
+            run('tellraw ' + n + ' [{"text":"[ДИАГНОЗ] ","color":"dark_red","bold":true},{"text":"Вы слишком много курили. У вас развился ","color":"white"},{"text":"РАК ЛЕГКИХ!","color":"red","bold":true}]');
             sound('entity.wither.spawn', pos(p), 1.0, 0.5, 'player');
         ));
         
