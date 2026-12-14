@@ -38,21 +38,15 @@ __on_player_uses_item(p, item, hand) -> (
                     h_pos = pos(p) + [0, 1.4, 0];
                     lk = p~'look';
                     
-                    // Каждый тик спавним частицы всё дальше и дальше по линии взгляда
                     dist = i * 0.15; 
                     sp = h_pos + [lk:0 * dist, lk:1 * dist, lk:2 * dist];
                     
-                    // Спавним клубы дыма с разбросом 0.2, но со скоростью 0 (чтобы не разлетались)
-                    if(i % 2 == 0, (
-                        particle('campfire_cosy_smoke', sp, 5, 0.2, 0.2, 0.2, 0);
-                        particle('large_smoke', sp, 2, 0.2, 0.2, 0.2, 0);
-                    ));
+                    particle('campfire_cosy_smoke', sp, 2, 0, 0, 0, 0);
+                    particle('large_smoke', sp, 1, 0, 0, 0, 0);
                     
-                    // Огонек и пепел у самого рта
-                    if(i < 8, (
+                    if(i < 5, (
                         tip = h_pos + [lk:0 * 0.3, lk:1 * 0.3, lk:2 * 0.3];
                         particle('flame', tip, 1, 0, 0, 0, 0);
-                        if(rand(3) == 0, particle('ash', tip, 1, 0.1, 0.1, 0.1, 0));
                     ));
                 ))
             ), p, i);
