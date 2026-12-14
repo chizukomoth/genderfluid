@@ -63,6 +63,8 @@ __on_player_uses_item(p, item, hand) -> (
 
     if(data:'new_year_gift', (
         n = p~'name';
+        slot = p~'selected_slot';
+        
         if(data:'sealed', (
             target = data:'gift_for';
             author = data:'gift_from';
@@ -78,7 +80,7 @@ __on_player_uses_item(p, item, hand) -> (
                         ))
                     );
                 ));
-                global_gui:n = {'type' -> 'unpack', 'slot' -> p~'selected_slot', 'scr' -> scr};
+                global_gui:n = {'type' -> 'unpack', 'slot' -> slot};
             ), (
                 display_title(p, 'actionbar', format('c [ПОДАРОК] ', 'w Этот подарок не для вас!'), 0, 40, 5);
                 sound('entity.villager.no', pos(p), 1.0, 1.0, 'player');
@@ -96,7 +98,7 @@ __on_player_uses_item(p, item, hand) -> (
                     ))
                 );
             ));
-            global_gui:n = {'type' -> 'pack', 'slot' -> p~'selected_slot', 'scr' -> scr};
+            global_gui:n = {'type' -> 'pack', 'slot' -> slot};
             return('cancel');
         ));
     ));
@@ -111,10 +113,11 @@ __on_player_closes_screen(p, screen) -> (
     slot = gui:'slot';
     item = inventory_get(p, slot);
     
-    if(!item || !item:2 || item:0 != 'paper', (
+    // Если подарок проебался (выкинули/сломали), спавним вещи обратно игроку
+    if(!item || !item:2, (
         for(range(27), i = _,
             it = inventory_get(screen, i);
-            if(it, run('give ' + n + ' ' + it:0 + ' ' + it:1 + ' ' + str(it:2)));
+            if(it, inventory_set(p, 0, it:1, it:0, it:2));
         );
         return();
     ));
@@ -122,11 +125,17 @@ __on_player_closes_screen(p, screen) -> (
     comps = item:2:'components';
     if(!comps, comps = {});
     data = comps:'minecraft:custom_data';
-    if(!data || !data:'new_year_gift', return());
+    if(!data || !data:'new_year_gift', (
+        for(range(27), i = _,
+            it = inventory_get(screen, i);
+            if(it, inventory_set(p, 0, it:1, it:0, it:2));
+        );
+        return();
+    );
     
     if(gui:'type' == 'pack', (
         items = [];
-        for(range(26), i = _;
+        for(range(26), i = _,
             it = inventory_get(screen, i);
             if(it, (
                 entry = {'id' -> it:0, 'count' -> it:1};
@@ -155,7 +164,7 @@ __on_player_closes_screen(p, screen) -> (
         sound('block.ender_chest.close', pos(p), 1.0, 1.0, 'player');
     ), gui:'type' == 'unpack', (
         items = [];
-        for(range(27), i = _;
+        for(range(27), i = _,
             it = inventory_get(screen, i);
             if(it, (
                 entry = {'id' -> it:0, 'count' -> it:1};
