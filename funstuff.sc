@@ -7,6 +7,9 @@ __config() -> {
     'command_permission' -> 2
 };
 
+global_smoke_count = {};
+global_smoke_timer = {};
+
 give_cigar() -> (
     p = player();
     if(p, (
@@ -24,7 +27,30 @@ __on_player_uses_item(p, item, hand) -> (
     if(!data, return());
 
     if(data:'fun_cigar', (
+        n = p~'name';
+        t = tick_time();
         slot = p~'selected_slot';
+        
+        if(t > (global_smoke_timer:n || 0) + 2400, (
+            global_smoke_count:n = 1;
+            global_smoke_timer:n = t;
+        ), (
+            global_smoke_count:n = (global_smoke_count:n || 1) + 1;
+        ));
+        
+        if(global_smoke_count:n >= 15, (
+            display_title(p, 'actionbar', format('c [ЗДОРОВЬЕ] ', 'w Кашель... Вы слишком много курите!'), 0, 60, 10);
+            sound('entity.player.hurt', pos(p), 1.0, 0.8, 'player');
+            particle('smoke', pos(p) + [0, 1.4, 0], 15, 0.3, 0.3, 0.3, 0.05);
+            
+            if(global_smoke_count:n == 15, (
+                modify(p, 'effect', 'wither', 600, 1, false, false);
+                modify(p, 'effect', 'slowness', 600, 1, false, false);
+                modify(p, 'effect', 'weakness', 600, 1, false, false);
+            ), (
+                modify(p, 'effect', 'wither', 200, 1, false, false);
+            ));
+        ));
         
         for(range(10), i = _;
             schedule(i, _(p, i) -> (
