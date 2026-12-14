@@ -2,18 +2,31 @@ __config() -> {
     'scope' -> 'global',
     'stay_loaded' -> true,
     'commands' -> {
-        'cigar' -> 'give_cigar'
+        'cigar' -> 'give_cigar',
+        'cure' -> 'cmd_cure'
     },
     'command_permission' -> 2
 };
 
 global_smoke_count = {};
 global_smoke_timer = {};
+global_cancer = {};
+global_cough_cd = {};
 
 give_cigar() -> (
     p = player();
     if(p, (
         run('give ' + p~'name' + ' minecraft:stick[minecraft:max_stack_size=1,minecraft:item_model="minecraft:goat_horn",minecraft:enchantment_glint_override=1b,minecraft:custom_name={text:"Рог-сигара",italic:0b,color:"green"},minecraft:lore=[{text:"Гадээм",italic:0b,color:"dark_gray"}],minecraft:consumable={consume_seconds:0.1,animation:"toot_horn",sound:"minecraft:intentionally_empty",has_consume_particles:0b},minecraft:custom_data={fun_cigar:1b}] 1');
+    ));
+);
+
+cmd_cure() -> (
+    p = player();
+    if(p, (
+        delete(global_cancer, p~'name');
+        delete(global_smoke_count, p~'name');
+        display_title(p, 'actionbar', format('a [МЕДИЦИНА] ', 'w Вы излечились от рака легких!'), 0, 40, 5);
+        sound('block.beacon.activate', pos(p), 1.0, 2.0, 'player');
     ));
 );
 
@@ -38,18 +51,10 @@ __on_player_uses_item(p, item, hand) -> (
             global_smoke_count:n = (global_smoke_count:n || 1) + 1;
         ));
         
-        if(global_smoke_count:n >= 15, (
-            display_title(p, 'actionbar', format('c [ЗДОРОВЬЕ] ', 'w Кашель... Вы слишком много курите!'), 0, 60, 10);
-            sound('entity.player.hurt', pos(p), 1.0, 0.8, 'player');
-            particle('smoke', pos(p) + [0, 1.4, 0], 15, 0.3, 0.3, 0.3, 0.05);
-            
-            if(global_smoke_count:n == 15, (
-                modify(p, 'effect', 'wither', 600, 1, false, false);
-                modify(p, 'effect', 'slowness', 600, 1, false, false);
-                modify(p, 'effect', 'weakness', 600, 1, false, false);
-            ), (
-                modify(p, 'effect', 'wither', 200, 1, false, false);
-            ));
+        if(global_smoke_count:n >= 15 && !global_cancer:n, (
+            global_cancer:n = true;
+            display_title(p, 'title', format('4 РАК ЛЕГКИХ', 'w // Вы слишком много курите //'), 20, 60, 20);
+            sound('entity.wither.spawn', pos(p), 1.0, 0.5, 'player');
         ));
         
         for(range(10), i = _;
@@ -89,4 +94,32 @@ __on_player_uses_item(p, item, hand) -> (
         ), p, slot, nbt);
         return('cancel');
     ));
+);
+
+__on_tick() -> (
+    t = tick_time();
+    for(player('all'), p = _;
+        n = p~'name';
+        if(global_cancer:n && query(p, 'health') > 0, (
+            if(t > (global_cough_cd:n || 0), (
+                global_cough_cd:n = t + 60 + rand(60);
+                
+                display_title(p, 'actionbar', format('4 [КАШЕЛЬ] ', 'c Вы кашляете кровью...'), 0, 40, 10);
+                sound('entity.player.hurt', pos(p), 1.0, 0.8, 'player');
+                sound('entity.husk.ambient', pos(p), 1.0, 1.5, 'player');
+                
+                modify(p, 'effect', 'blindness', 40, 0, false, false);
+                modify(p, 'effect', 'slowness', 40, 2, false, false);
+                modify(p, 'effect', 'nausea', 60, 0, false, false);
+                
+                run('damage ' + n + ' 2 minecraft:magic');
+                
+                h_pos = pos(p) + [0, 1.4, 0];
+                for(range(10), i = _,
+                    particle('dust{"color":[0.8,0.0,0.0],"scale":1.0}', h_pos, 2, 0.3, 0.3, 0.3, 0.05);
+                    particle('smoke', h_pos, 1, 0.2, 0.2, 0.2, 0.02);
+                );
+            ));
+        ));
+    );
 );
