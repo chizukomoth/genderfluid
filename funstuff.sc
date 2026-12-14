@@ -14,6 +14,8 @@ give_cigar() -> (
     ));
 );
 
+global_cd = {};
+
 __on_player_uses_item(p, item, hand) -> (
     if(hand != 'mainhand', return());
     nbt = item:2;
@@ -24,6 +26,10 @@ __on_player_uses_item(p, item, hand) -> (
     if(!data, return());
 
     if(data:'fun_cigar', (
+        n = p~'name';
+        if(tick_time() < (global_cd:n || 0), return('cancel'));
+        global_cd:n = tick_time() + 30;
+        
         slot = p~'selected_slot';
         
         for(range(30), i = _;
@@ -31,16 +37,15 @@ __on_player_uses_item(p, item, hand) -> (
                 if(p, (
                     h_pos = pos(p) + [0, 1.4, 0];
                     lk = p~'look';
+                    sp = h_pos + lk * 1.5; 
                     
-                    tip_sp = h_pos + [lk:0 * 0.3, -0.1, lk:2 * 0.3];
-                    particle('flame', tip_sp, 1, 0, 0, 0, 0);
-                    if(rand(4) == 0, particle('lava', tip_sp, 1, 0.05, 0.05, 0.05, 0.02));
+                    particle('campfire_signal_smoke', sp, 5, 0.2, 0.2, 0.2, 0.05);
+                    particle('large_smoke', sp, 5, 0.2, 0.2, 0.2, 0.05);
+                    particle('campfire_cosy_smoke', sp, 5, 0.2, 0.2, 0.2, 0.05);
                     
-                    if(i > 2, (
-                        puff_sp = h_pos + [lk:0 * 0.5, lk:1 * 0.5, lk:2 * 0.5];
-                        particle('campfire_cosy_smoke', puff_sp, 4, lk:0, lk:1 + 0.2, lk:2, 0.8);
-                        particle('large_smoke', puff_sp, 2, lk:0, lk:1 + 0.2, lk:2, 0.6);
-                        if(rand(3) == 0, particle('ash', puff_sp, 1, 0.2, 0.2, 0.2, 0.1));
+                    if(i % 4 == 0, (
+                        particle('flame', h_pos + lk * 0.3, 2, 0, 0, 0, 0);
+                        particle('ash', sp, 3, 0.2, 0.2, 0.2, 0.05);
                     ));
                 ))
             ), p);
