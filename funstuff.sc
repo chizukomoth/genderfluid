@@ -12,6 +12,7 @@ global_smoke_count = {};
 global_smoke_timer = {};
 global_cancer = {};
 global_cough_cd = {};
+global_smoking = {};
 
 give_cigar() -> (
     p = player();
@@ -24,6 +25,7 @@ heal_player(p) -> (
     n = p~'name';
     delete(global_cancer, n);
     delete(global_smoke_count, n);
+    delete(global_smoking, n);
     run('bossbar remove cancer_bar_' + n);
     run('title ' + n + ' actionbar {"text":"[МЕДИЦИНА] Вы излечились!","color":"green"}');
     sound('block.beacon.activate', pos(p), 1.0, 2.0, 'player');
@@ -55,6 +57,8 @@ __on_player_uses_item(p, item, hand) -> (
         t = tick_time();
         slot = p~'selected_slot';
         
+        global_smoking:n = t + 10;
+        
         if(t > (global_smoke_timer:n || 0) + 2400, (
             global_smoke_count:n = 1;
             global_smoke_timer:n = t;
@@ -72,32 +76,6 @@ __on_player_uses_item(p, item, hand) -> (
             
             run('tellraw ' + n + ' [{"text":"[ДИАГНОЗ] ","color":"dark_red"},{"text":"Вы слишком много курили. У вас развился ","color":"white"},{"text":"РАК ЛЕГКИХ! ","color":"red","bold":true},{"text":"ПОЗДРАВЛЯЕМ!","color":"white"}]');
             sound('entity.wither.spawn', pos(p), 1.0, 0.5, 'player');
-        ));
-        
-        loop(10, (
-            i = _;
-            schedule(i, _(p, i) -> (
-                if(p, (
-                    h_pos = pos(p) + [0, 1.4, 0];
-                    lk = p~'look';
-                    
-                    dist = i * 0.4; 
-                    
-                    sp1 = h_pos + [lk:0 * dist, lk:1 * dist, lk:2 * dist];
-                    sp2 = h_pos + [lk:0 * (dist + 0.5), lk:1 * (dist + 0.5), lk:2 * (dist + 0.5)];
-                    
-                    particle('campfire_cosy_smoke', sp1, 3, 0.1, 0.1, 0.1, 0.01);
-                    particle('large_smoke', sp2, 2, 0.1, 0.1, 0.1, 0.01);
-                    particle('smoke', sp1, 3, 0.1, 0.1, 0.1, 0.01);
-                    particle('dust{"color":[0.15,0.15,0.15],"scale":1.5}', sp2, 2, 0.1, 0.1, 0.1, 0.01);
-                    
-                    if(i < 3, (
-                        tip = h_pos + [lk:0 * 0.3, lk:1 * 0.3, lk:2 * 0.3];
-                        particle('flame', tip, 1, 0, 0, 0, 0);
-                        particle('ash', tip, 1, 0.1, 0.1, 0.1, 0);
-                    ));
-                ))
-            ), p, i);
         ));
         
         sound('entity.pufferfish.blow_out', pos(p), 1.0, 0.5, 'player');
@@ -119,6 +97,28 @@ __on_tick() -> (
     for(player('all'), (
         p = _;
         n = p~'name';
+        
+        if(has(global_smoking, n) && global_smoking:n > t, (
+            h_pos = pos(p) + [0, 1.4, 0];
+            lk = p~'look';
+            
+            for(range(5), _(i) -> (
+                dist = i * 0.4 + rand(3) * 0.1; 
+                sp1 = h_pos + [lk:0 * dist, lk:1 * dist, lk:2 * dist];
+                
+                particle('campfire_cosy_smoke', sp1, 2, 0.1, 0.1, 0.1, 0.01);
+                particle('large_smoke', sp1, 1, 0.1, 0.1, 0.1, 0.01);
+                particle('smoke', sp1, 2, 0.1, 0.1, 0.1, 0.01);
+                particle('dust{"color":[0.15,0.15,0.15],"scale":1.5}', sp1, 1, 0.1, 0.1, 0.1, 0.01);
+            ));
+            
+            if(t % 2 == 0, (
+                tip = h_pos + [lk:0 * 0.3, lk:1 * 0.3, lk:2 * 0.3];
+                particle('flame', tip, 1, 0, 0, 0, 0);
+                if(rand(3) == 0, particle('ash', tip, 1, 0.1, 0.1, 0.1, 0));
+            ));
+        ));
+        
         if(global_cancer:n && query(p, 'health') > 0, (
             h_pos = pos(p) + [0, 1.2, 0];
             
