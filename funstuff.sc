@@ -53,11 +53,11 @@ __on_player_uses_item(p, item, hand) -> (
         
         if(global_smoke_count:n >= 15 && !global_cancer:n, (
             global_cancer:n = true;
-            display_title(p, 'title', format('4 РАК ЛЕГКИХ', 'w // Вы слишком много курите //'), 20, 60, 20);
+            display_title(p, 'actionbar', format('4 [ДИАГНОЗ] ', 'c У вас развился рак легких!'), 0, 60, 10);
             sound('entity.wither.spawn', pos(p), 1.0, 0.5, 'player');
         ));
         
-        for(range(10), i = _;
+        for(range(10), _(i) -> (
             schedule(i, _(p, i) -> (
                 if(p, (
                     h_pos = pos(p) + [0, 1.4, 0];
@@ -80,7 +80,7 @@ __on_player_uses_item(p, item, hand) -> (
                     ));
                 ))
             ), p, i);
-        );
+        ));
         
         sound('entity.pufferfish.blow_out', pos(p), 1.0, 0.5, 'player');
         sound('block.fire.extinguish', pos(p), 0.5, 1.5, 'player');
@@ -98,9 +98,16 @@ __on_player_uses_item(p, item, hand) -> (
 
 __on_tick() -> (
     t = tick_time();
-    for(player('all'), p = _;
+    for(player('all'), _(p) -> (
         n = p~'name';
         if(global_cancer:n && query(p, 'health') > 0, (
+            h_pos = pos(p) + [0, 1.2, 0];
+            
+            if(t % 10 == 0, (
+                particle('dust{"color":[0.2,0.4,0.0],"scale":1.0}', h_pos, 2, 0.3, 0.3, 0.3, 0);
+                particle('smoke', h_pos, 1, 0.2, 0.2, 0.2, 0.01);
+            ));
+            
             if(t > (global_cough_cd:n || 0), (
                 global_cough_cd:n = t + 60 + rand(60);
                 
@@ -114,12 +121,12 @@ __on_tick() -> (
                 
                 run('damage ' + n + ' 2 minecraft:magic');
                 
-                h_pos = pos(p) + [0, 1.4, 0];
-                for(range(10), i = _,
-                    particle('dust{"color":[0.8,0.0,0.0],"scale":1.0}', h_pos, 2, 0.3, 0.3, 0.3, 0.05);
-                    particle('smoke', h_pos, 1, 0.2, 0.2, 0.2, 0.02);
-                );
+                mouth_pos = pos(p) + [0, 1.5, 0];
+                for(range(8), _(i) -> (
+                    particle('dust{"color":[0.7,0.0,0.0],"scale":1.2}', mouth_pos, 3, 0.2, 0.2, 0.2, 0.05);
+                    particle('smoke', mouth_pos, 2, 0.2, 0.2, 0.2, 0.02);
+                ));
             ));
         ));
-    );
+    ));
 );
