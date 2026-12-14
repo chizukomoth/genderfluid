@@ -57,7 +57,7 @@ __on_player_uses_item(p, item, hand) -> (
         t = tick_time();
         slot = p~'selected_slot';
         
-        global_smoking:n = t + 10;
+        global_smoking:n = t + 5;
         
         if(t > (global_smoke_timer:n || 0) + 2400, (
             global_smoke_count:n = 1;
@@ -102,7 +102,8 @@ __on_tick() -> (
             h_pos = pos(p) + [0, 1.4, 0];
             lk = p~'look';
             
-            for(range(5), _(i) -> (
+            loop(4, (
+                i = _;
                 dist = i * 0.4 + rand(3) * 0.1; 
                 sp1 = h_pos + [lk:0 * dist, lk:1 * dist, lk:2 * dist];
                 
