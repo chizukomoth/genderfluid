@@ -229,51 +229,66 @@ __on_tick() -> (
         if(!vel, (delete(global_thrown, uuid); return();));
         
         e_pos = pos(hitbox);
-        
         vel = [vel:0 * 0.98, vel:1 - 0.08, vel:2 * 0.98];
+        next_pos = e_pos + vel;
         
-        nx = e_pos:0 + vel:0;
-        ny = e_pos:1 + vel:1;
-        nz = e_pos:2 + vel:2;
-        
-        b_x = solid([floor(nx + sign(vel:0)*0.3), floor(e_pos:1), floor(e_pos:2)]);
-        if(b_x, (
-            vel = [-vel:0 * 0.5, vel:1, vel:2];
-            nx = e_pos:0;
-        ));
-        
-        b_y = solid([floor(e_pos:0), floor(ny + sign(vel:1)*0.3), floor(e_pos:2)]);
-        if(b_y, (
-            if(vel:1 < 0, (
-                vel = [vel:0 * 0.7, -vel:1 * 0.4, vel:2 * 0.7];
-            ), (
-                vel = [vel:0, -vel:1 * 0.5, vel:2];
+        hit_y = false;
+        if(vel:1 < 0, (
+            hit = raycast([e_pos:0, e_pos:1 - 0.3, e_pos:2], [next_pos:0, next_pos:1 - 0.3, next_pos:2]);
+            if(hit, (
+                hit_y = true;
+                vel:1 = -vel:1 * 0.4;
+                if(abs(vel:1) < 0.15, vel:1 = 0);
+                next_pos:1 = e_pos:1;
             ));
-            ny = e_pos:1;
+        ), (
+            hit = raycast([e_pos:0, e_pos:1 + 0.3, e_pos:2], [next_pos:0, next_pos:1 + 0.3, next_pos:2]);
+            if(hit, (
+                hit_y = true;
+                vel:1 = -vel:1 * 0.5;
+                next_pos:1 = e_pos:1;
+            ));
         ));
         
-        b_z = solid([floor(e_pos:0), floor(e_pos:1), floor(nz + sign(vel:2)*0.3)]);
-        if(b_z, (
-            vel = [vel:0, vel:1, -vel:2 * 0.5];
-            nz = e_pos:2;
+        if(vel:0 != 0, (
+            sign_x = if(vel:0 > 0, 0.3, -0.3);
+            hit = raycast([e_pos:0 + sign_x, e_pos:1, e_pos:2], [next_pos:0 + sign_x, next_pos:1, next_pos:2]);
+            if(hit, (
+                vel:0 = -vel:0 * 0.5;
+                next_pos:0 = e_pos:0;
+            ));
         ));
         
-        if(b_y && abs(vel:1) < 0.1 && abs(vel:0) < 0.1 && abs(vel:2) < 0.1, (
+        if(vel:2 != 0, (
+            sign_z = if(vel:2 > 0, 0.3, -0.3);
+            hit = raycast([e_pos:0, e_pos:1, e_pos:2 + sign_z], [next_pos:0, next_pos:1, next_pos:2 + sign_z]);
+            if(hit, (
+                vel:2 = -vel:2 * 0.5;
+                next_pos:2 = e_pos:2;
+            ));
+        ));
+        
+        if(hit_y && vel:1 == 0, (
+            vel:0 = vel:0 * 0.8;
+            vel:2 = vel:2 * 0.8;
+        ));
+        
+        global_vel:uuid = vel;
+        
+        speed_sq = vel:0^2 + vel:1^2 + vel:2^2;
+        if(speed_sq < 0.01, (
             delete(global_thrown, uuid);
             delete(global_immune, uuid);
             delete(global_vel, uuid);
             return();
         ));
         
-        new_pos = [nx, ny, nz];
-        global_vel:uuid = vel;
-        
-        modify(hitbox, 'pos', new_pos);
+        modify(hitbox, 'pos', next_pos);
         modify(vis, 'yaw', vis~'yaw' + 15);
         modify(vis, 'pitch', vis~'pitch' + 15);
         
         if(t > (global_immune:uuid || 0), (
-            targets = entity_area('living', new_pos, [1.2, 1.2, 1.2]);
+            targets = entity_area('living', next_pos, [1.2, 1.2, 1.2]);
             for(targets, _(t_ent) -> (
                 t_uuid = t_ent~'uuid';
                 
@@ -293,8 +308,8 @@ __on_tick() -> (
                     run('damage @e[uuid=' + t_uuid + ',limit=1] ' + dmg + ' minecraft:thrown');
                     
                     modify(t_ent, 'motion', [vel:0 * 0.5, 0.4, vel:2 * 0.5]);
-                    particle('crit', new_pos, 15, 0.3, 0.3, 0.3, 0.2);
-                    sound('entity.player.attack_strong', new_pos, 1.0, 1.0, 'player');
+                    particle('crit', next_pos, 15, 0.3, 0.3, 0.3, 0.2);
+                    sound('entity.player.attack_strong', next_pos, 1.0, 1.0, 'player');
                     
                     delete(global_thrown, uuid);
                     delete(global_immune, uuid);
