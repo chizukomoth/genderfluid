@@ -229,35 +229,48 @@ __on_tick() -> (
         if(!vel, (delete(global_thrown, uuid); return();));
         
         e_pos = pos(hitbox);
-        new_pos = e_pos + vel;
         
-        b_below = block([floor(new_pos:0), floor(new_pos:1 - 0.2), floor(new_pos:2)]);
-        hit_block = false;
+        vel = [vel:0 * 0.98, vel:1 - 0.08, vel:2 * 0.98];
         
-        if(vel:1 < 0 && b_below != 'air' && b_below != 'water' && b_below != 'lava' && b_below != 'grass' && b_below != 'short_grass' && b_below != 'fern' && b_below != 'dead_bush' && b_below != 'snow', (
-            hit_block = true;
-            new_pos = [new_pos:0, e_pos:1, new_pos:2];
-            vel = [vel:0 * 0.6, -vel:1 * 0.4, vel:2 * 0.6];
-            global_vel:uuid = vel;
+        nx = e_pos:0 + vel:0;
+        ny = e_pos:1 + vel:1;
+        nz = e_pos:2 + vel:2;
+        
+        b_x = solid([floor(nx + sign(vel:0)*0.3), floor(e_pos:1), floor(e_pos:2)]);
+        if(b_x, (
+            vel = [-vel:0 * 0.5, vel:1, vel:2];
+            nx = e_pos:0;
         ));
         
-        if(!hit_block, (
-            b_inside = block([floor(new_pos:0), floor(new_pos:1), floor(new_pos:2)]);
-            if(b_inside != 'air' && b_inside != 'water' && b_inside != 'lava' && b_inside != 'grass' && b_inside != 'short_grass' && b_inside != 'fern' && b_inside != 'dead_bush' && b_inside != 'snow', (
-                hit_block = true;
-                vel = [vel:0 * -0.4, vel:1, vel:2 * -0.4];
-                new_pos = e_pos;
-                global_vel:uuid = vel;
+        b_y = solid([floor(e_pos:0), floor(ny + sign(vel:1)*0.3), floor(e_pos:2)]);
+        if(b_y, (
+            if(vel:1 < 0, (
+                vel = [vel:0 * 0.7, -vel:1 * 0.4, vel:2 * 0.7];
+            ), (
+                vel = [vel:0, -vel:1 * 0.5, vel:2];
             ));
+            ny = e_pos:1;
         ));
+        
+        b_z = solid([floor(e_pos:0), floor(e_pos:1), floor(nz + sign(vel:2)*0.3)]);
+        if(b_z, (
+            vel = [vel:0, vel:1, -vel:2 * 0.5];
+            nz = e_pos:2;
+        ));
+        
+        if(b_y && abs(vel:1) < 0.1 && abs(vel:0) < 0.1 && abs(vel:2) < 0.1, (
+            delete(global_thrown, uuid);
+            delete(global_immune, uuid);
+            delete(global_vel, uuid);
+            return();
+        ));
+        
+        new_pos = [nx, ny, nz];
+        global_vel:uuid = vel;
         
         modify(hitbox, 'pos', new_pos);
         modify(vis, 'yaw', vis~'yaw' + 15);
-        
-        if(!hit_block, (
-            vel = [vel:0 * 0.98, vel:1 - 0.06, vel:2 * 0.98];
-            global_vel:uuid = vel;
-        ));
+        modify(vis, 'pitch', vis~'pitch' + 15);
         
         if(t > (global_immune:uuid || 0), (
             targets = entity_area('living', new_pos, [1.2, 1.2, 1.2]);
@@ -288,13 +301,6 @@ __on_tick() -> (
                     delete(global_vel, uuid);
                 ));
             ));
-        ));
-        
-        speed_sq = vel:0^2 + vel:1^2 + vel:2^2;
-        if(speed_sq < 0.05, (
-            delete(global_thrown, uuid);
-            delete(global_immune, uuid);
-            delete(global_vel, uuid);
         ));
     ));
 );
