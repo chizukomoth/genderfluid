@@ -38,15 +38,27 @@ __on_player_uses_item(p, item, hand) -> (
                     h_pos = pos(p) + [0, 1.4, 0];
                     lk = p~'look';
                     
-                    dist = i * 0.15; 
-                    sp = h_pos + [lk:0 * dist, lk:1 * dist, lk:2 * dist];
+                    // Базовое расстояние вылета, которое растет с каждым тиком
+                    dist = i * 0.3; 
                     
-                    particle('campfire_cosy_smoke', sp, 2, 0, 0, 0, 0);
-                    particle('large_smoke', sp, 1, 0, 0, 0, 0);
+                    // Спавним сразу 2 клуба на разной дистанции для плотности
+                    sp1 = h_pos + [lk:0 * dist, lk:1 * dist, lk:2 * dist];
+                    sp2 = h_pos + [lk:0 * (dist + 0.5), lk:1 * (dist + 0.5), lk:2 * (dist + 0.5)];
                     
+                    // Увеличиваем количество частиц (4 и 3) и объем (0.2)
+                    particle('campfire_cosy_smoke', sp1, 4, 0.2, 0.2, 0.2, 0.02);
+                    particle('large_smoke', sp1, 3, 0.2, 0.2, 0.2, 0.02);
+                    particle('poof', sp1, 1, 0.1, 0.1, 0.1, 0); // Дает объемный серый клуб
+                    
+                    // Второй слой чуть впереди
+                    particle('campfire_cosy_smoke', sp2, 2, 0.2, 0.2, 0.2, 0.02);
+                    particle('large_smoke', sp2, 2, 0.2, 0.2, 0.2, 0.02);
+                    
+                    // Огонек у рта только в самом начале
                     if(i < 5, (
                         tip = h_pos + [lk:0 * 0.3, lk:1 * 0.3, lk:2 * 0.3];
                         particle('flame', tip, 1, 0, 0, 0, 0);
+                        particle('ash', tip, 1, 0.1, 0.1, 0.1, 0);
                     ));
                 ))
             ), p, i);
