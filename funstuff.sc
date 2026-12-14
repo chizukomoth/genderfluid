@@ -25,7 +25,7 @@ heal_player(p) -> (
     delete(global_cancer, n);
     delete(global_smoke_count, n);
     run('bossbar remove cancer_bar_' + n);
-    run('tellraw ' + n + ' [{"text":"[МЕДИЦИНА] ","color":"green","bold":true},{"text":"Вы излечились от рака легких!","color":"white"}]');
+    run('title ' + n + ' actionbar {"text":"[МЕДИЦИНА] Вы излечились!","color":"green"}');
     sound('block.beacon.activate', pos(p), 1.0, 2.0, 'player');
 );
 
@@ -64,10 +64,12 @@ __on_player_uses_item(p, item, hand) -> (
         
         if(global_smoke_count:n >= 15 && !global_cancer:n, (
             global_cancer:n = true;
+            
             run('bossbar add cancer_bar_' + n + ' {"text":"РАК ЛЕГКИХ","color":"red"}');
             run('bossbar set cancer_bar_' + n + ' max 100');
             run('bossbar set cancer_bar_' + n + ' value 100');
             run('bossbar set cancer_bar_' + n + ' players ' + n);
+            
             run('tellraw ' + n + ' [{"text":"[ДИАГНОЗ] ","color":"dark_red","bold":true},{"text":"Вы слишком много курили. У вас развился ","color":"white"},{"text":"РАК ЛЕГКИХ!","color":"red","bold":true},{"text":" Выпейте молоко, чтобы вылечиться.","color":"gray"}]');
             sound('entity.wither.spawn', pos(p), 1.0, 0.5, 'player');
         ));
@@ -100,7 +102,7 @@ __on_player_uses_item(p, item, hand) -> (
         
         sound('entity.pufferfish.blow_out', pos(p), 1.0, 0.5, 'player');
         sound('block.fire.extinguish', pos(p), 0.5, 1.5, 'player');
-        display_title(p, 'actionbar', format('a Затяжка...'), 0, 20, 5);
+        run('title ' + n + ' actionbar {"text":"*пых* *пых*","color":"green"}');
         
         schedule(2, _(p, slot, nbt) -> (
             if(p, (
@@ -128,7 +130,7 @@ __on_tick() -> (
             if(t > (global_cough_cd:n || 0), (
                 global_cough_cd:n = t + 60 + rand(60);
                 
-                display_title(p, 'actionbar', format('4 КАШЕЛЬ ', 'c // Вы отхаркиваете кровь...'), 0, 40, 10);
+                run('title ' + n + ' actionbar {"text":"Кашель... Вы отхаркиваете кровь","color":"red"}');
                 sound('entity.player.hurt', pos(p), 1.0, 0.8, 'player');
                 sound('entity.husk.ambient', pos(p), 1.0, 1.5, 'player');
                 
