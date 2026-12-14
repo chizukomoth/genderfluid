@@ -184,30 +184,46 @@ __on_tick() -> (
         ));
     ));
     
-    for(global_held, (n = _; uuid = global_held:n),
+    for(global_held, (
+        n = _;
+        uuid = global_held:n;
         p = player(n);
-        if(!p, (delete(global_held, n); continue()));
+        if(!p, (
+            delete(global_held, n);
+            continue();
+        ));
+        
         e = entity(uuid);
-        if(!e || e~'removed', (delete(global_held, n); continue()));
+        if(!e || e~'removed', (
+            delete(global_held, n);
+            continue();
+        ));
         
         lk = p~'look';
         h_pos = pos(p) + [0, 1.2, 0];
         target_pos = h_pos + [lk:0 * 1.5, lk:1 * 1.5, lk:2 * 1.5];
+        
         modify(e, 'pos', target_pos);
         
         if(t % 5 == 0, particle('end_rod', target_pos, 1, 0, 0, 0, 0));
-    );
+    ));
     
-    for(global_thrown, (uuid = _; owner = global_thrown:uuid),
+    for(global_thrown, (
+        uuid = _;
+        owner = global_thrown:uuid;
+        
         e = entity(uuid);
         if(!e || e~'removed', (
-            delete(global_thrown, uuid); delete(global_immune, uuid); delete(global_vel, uuid);
+            delete(global_thrown, uuid); 
+            delete(global_immune, uuid); 
+            delete(global_vel, uuid);
             continue();
         ));
         
         vel = global_vel:uuid;
         if(!vel, (
-            delete(global_thrown, uuid); delete(global_immune, uuid);
+            delete(global_thrown, uuid); 
+            delete(global_immune, uuid);
             continue();
         ));
         
@@ -252,7 +268,7 @@ __on_tick() -> (
                 
                 if(t_uuid != owner && t_ent~'name' != owner && query(t_ent, 'health') > 0, (
                     item_data = e~'item';
-                    item_id = item_data:0;
+                    item_id = if(is_map(item_data), item_data:'id', item_data:0);
                     dmg = 2;
                     
                     if(item_id ~ 'sword' || item_id ~ 'axe' || item_id ~ 'trident', (
@@ -267,7 +283,9 @@ __on_tick() -> (
                     particle('crit', new_pos, 15, 0.3, 0.3, 0.3, 0.2);
                     sound('entity.player.attack_strong', new_pos, 1.0, 1.0, 'player');
                     
-                    delete(global_thrown, uuid); delete(global_immune, uuid); delete(global_vel, uuid);
+                    delete(global_thrown, uuid); 
+                    delete(global_immune, uuid); 
+                    delete(global_vel, uuid);
                     break();
                 ));
             ));
@@ -280,5 +298,5 @@ __on_tick() -> (
             delete(global_vel, uuid);
             sound('block.stone.break', new_pos, 0.5, 1.0, 'player');
         ));
-    );
+    ));
 );
