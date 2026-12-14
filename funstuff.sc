@@ -43,15 +43,14 @@ __on_player_uses_item(p, item, hand) -> (
                     sp1 = h_pos + [lk:0 * dist, lk:1 * dist, lk:2 * dist];
                     sp2 = h_pos + [lk:0 * (dist + 0.5), lk:1 * (dist + 0.5), lk:2 * (dist + 0.5)];
                     
-                    // Классический черный дым
-                    particle('smoke', sp1, 4, 0.15, 0.15, 0.15, 0.01);
-                    particle('smoke', sp2, 3, 0.15, 0.15, 0.15, 0.01);
+                    // Возвращаем объемные частицы
+                    particle('campfire_cosy_smoke', sp1, 3, 0.1, 0.1, 0.1, 0.01);
+                    particle('large_smoke', sp2, 2, 0.1, 0.1, 0.1, 0.01);
                     
-                    // Темно-серая пыль для густоты и объема
-                    particle('dust{"color":[0.2,0.2,0.2],"scale":1.5}', sp1, 2, 0.1, 0.1, 0.1, 0.01);
-                    particle('dust{"color":[0.15,0.15,0.15],"scale":2.0}', sp2, 2, 0.1, 0.1, 0.1, 0.01);
+                    // Перебиваем белый цвет темным дымом и пылью
+                    particle('smoke', sp1, 3, 0.1, 0.1, 0.1, 0.01);
+                    particle('dust{"color":[0.15,0.15,0.15],"scale":1.5}', sp2, 2, 0.1, 0.1, 0.1, 0.01);
                     
-                    // Огонек у рта
                     if(i < 5, (
                         tip = h_pos + [lk:0 * 0.3, lk:1 * 0.3, lk:2 * 0.3];
                         particle('flame', tip, 1, 0, 0, 0, 0);
