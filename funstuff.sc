@@ -138,10 +138,10 @@ __on_player_closes_screen(p, screen) -> (
             if(!target, target = name_tag:2:'components':'minecraft:item_name');
             if(target, (
                 if(is_map(target), target = target:'text');
-                put(data, 'sealed', 1b);
+                put(data, 'sealed', true);
                 put(data, 'gift_for', str(target));
                 put(data, 'gift_from', n);
-                put(comps, 'minecraft:custom_name', {text:"Подарок (Для: " + target + ")", color:"red", bold:1b, italic:0b});
+                put(comps, 'minecraft:custom_name', {text:"Подарок (Для: " + target + ")", color:"red", bold:true, italic:false});
             ));
         ));
         
