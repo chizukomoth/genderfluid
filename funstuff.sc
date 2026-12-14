@@ -19,6 +19,7 @@ global_held = {};
 global_thrown = {};
 global_immune = {};
 global_vel = {};
+global_visuals = {};
 
 give_cigar() -> (
     p = player();
@@ -32,8 +33,16 @@ cmd_rock() -> (
     if(p, (
         lk = p~'look';
         pos_p = pos(p) + [0, 1.2, 0] + [lk:0 * 1.5, lk:1 * 1.5, lk:2 * 1.5];
-        spawn('item_display', pos_p, '{item:{id:"minecraft:stone",count:1},transformation:{scale:[0.5f,0.5f,0.5f]},Tags:["phys_obj"]}');
-        sound('block.stone.place', pos_p, 1.0, 1.0, 'player');
+        
+        hitbox = spawn('interaction', pos_p, '{width:0.6f,height:0.6f,response:1b}');
+        if(hitbox, (
+            visual = spawn('item_display', pos_p, '{item:{id:"minecraft:stone",count:1},transformation:{scale:[0.3f,0.3f,0.3f]}}');
+            if(visual, (
+                modify(visual, 'mount', hitbox);
+                global_visuals:(hitbox~'uuid') = visual~'uuid';
+                sound('block.stone.place', pos_p, 1.0, 1.0, 'player');
+            ));
+        ));
     ));
 );
 
@@ -104,15 +113,15 @@ __on_player_uses_item(p, item, hand) -> (
 
     if(has(global_held, n), (
         uuid = global_held:n;
-        e = entity(uuid);
-        if(e && !e~'removed', (
+        hitbox = entity(uuid);
+        if(hitbox && !hitbox~'removed', (
             lk = p~'look';
             global_thrown:uuid = n;
             global_vel:uuid = [lk:0 * 1.5, lk:1 * 1.5, lk:2 * 1.5];
             global_immune:uuid = tick_time() + 5;
             
             sound('entity.arrow.shoot', pos(p), 1.0, 0.8, 'player');
-            particle('crit', pos(e), 10, 0.2, 0.2, 0.2, 0.1);
+            particle('crit', pos(hitbox), 10, 0.2, 0.2, 0.2, 0.1);
         ));
         delete(global_held, n);
         return('cancel');
@@ -120,7 +129,7 @@ __on_player_uses_item(p, item, hand) -> (
     
     if(!item, (
         target = query(p, 'trace', 6.0, 'entities');
-        if(target && (target~'type' == 'item_display' || target~'type' == 'item'), (
+        if(target && target~'type' == 'interaction' && has(global_visuals, target~'uuid'), (
             global_held:n = target~'uuid';
             sound('entity.item.pickup', pos(p), 1.0, 1.5, 'player');
             particle('enchanted_hit', pos(target), 10, 0.2, 0.2, 0.2, 0.1);
@@ -188,75 +197,66 @@ __on_tick() -> (
         n = _;
         uuid = global_held:n;
         p = player(n);
-        if(!p, (
-            delete(global_held, n);
-            continue();
-        ));
+        if(!p, (delete(global_held, n); continue();));
         
-        e = entity(uuid);
-        if(!e || e~'removed', (
-            delete(global_held, n);
-            continue();
-        ));
+        hitbox = entity(uuid);
+        if(!hitbox || hitbox~'removed', (delete(global_held, n); continue();));
         
         lk = p~'look';
         h_pos = pos(p) + [0, 1.2, 0];
         target_pos = h_pos + [lk:0 * 1.5, lk:1 * 1.5, lk:2 * 1.5];
         
-        modify(e, 'pos', target_pos);
-        
-        if(t % 5 == 0, particle('end_rod', target_pos, 1, 0, 0, 0, 0));
+        modify(hitbox, 'pos', target_pos);
     ));
     
     for(global_thrown, (
         uuid = _;
         owner = global_thrown:uuid;
+        hitbox = entity(uuid);
+        vis_uuid = global_visuals:uuid;
+        vis = entity(vis_uuid);
         
-        e = entity(uuid);
-        if(!e || e~'removed', (
-            delete(global_thrown, uuid); 
-            delete(global_immune, uuid); 
+        if(!hitbox || hitbox~'removed' || !vis || vis~'removed', (
+            if(hitbox, modify(hitbox, 'remove'));
+            if(vis, modify(vis, 'remove'));
+            delete(global_visuals, uuid);
+            delete(global_thrown, uuid);
+            delete(global_immune, uuid);
             delete(global_vel, uuid);
             continue();
         ));
         
         vel = global_vel:uuid;
-        if(!vel, (
-            delete(global_thrown, uuid); 
-            delete(global_immune, uuid);
-            continue();
-        ));
+        if(!vel, (delete(global_thrown, uuid); continue();));
         
-        e_pos = pos(e);
+        e_pos = pos(hitbox);
         new_pos = e_pos + vel;
         
-        block_below = block([floor(new_pos:0), floor(new_pos:1 - 0.2), floor(new_pos:2)]);
+        b_below = block([floor(new_pos:0), floor(new_pos:1 - 0.2), floor(new_pos:2)]);
         hit_block = false;
         
-        if(new_pos:1 < e_pos:1 && block_below != 'air' && block_below != 'water' && block_below != 'lava' && block_below != 'grass' && block_below != 'short_grass' && block_below != 'fern' && block_below != 'dead_bush' && block_below != 'snow', (
+        if(vel:1 < 0 && b_below != 'air' && b_below != 'water' && b_below != 'lava' && b_below != 'grass' && b_below != 'short_grass' && b_below != 'fern' && b_below != 'dead_bush' && b_below != 'snow', (
             hit_block = true;
             new_pos = [new_pos:0, e_pos:1, new_pos:2];
-            vel = [vel:0 * 0.6, 0, vel:2 * 0.6];
+            vel = [vel:0 * 0.6, -vel:1 * 0.4, vel:2 * 0.6];
+            global_vel:uuid = vel;
         ));
         
         if(!hit_block, (
-            check_pos = [floor(new_pos:0), floor(new_pos:1), floor(new_pos:2)];
-            b = block(check_pos);
-            if(b != 'air' && b != 'water' && b != 'lava' && b != 'grass' && b != 'short_grass' && b != 'fern' && b != 'dead_bush' && b != 'snow', (
+            b_inside = block([floor(new_pos:0), floor(new_pos:1), floor(new_pos:2)]);
+            if(b_inside != 'air' && b_inside != 'water' && b_inside != 'lava' && b_inside != 'grass' && b_inside != 'short_grass' && b_inside != 'fern' && b_inside != 'dead_bush' && b_inside != 'snow', (
                 hit_block = true;
-                vel = [vel:0 * -0.5, vel:1, vel:2 * -0.5];
+                vel = [vel:0 * -0.4, vel:1, vel:2 * -0.4];
                 new_pos = e_pos;
+                global_vel:uuid = vel;
             ));
         ));
         
-        modify(e, 'pos', new_pos);
-        modify(e, 'yaw', e~'yaw' + 15);
-        modify(e, 'pitch', e~'pitch' + 15);
+        modify(hitbox, 'pos', new_pos);
+        modify(vis, 'yaw', vis~'yaw' + 15);
         
         if(!hit_block, (
-            vel = [vel:0 * 0.98, vel:1 - 0.08, vel:2 * 0.98];
-            global_vel:uuid = vel;
-        ), (
+            vel = [vel:0 * 0.98, vel:1 - 0.06, vel:2 * 0.98];
             global_vel:uuid = vel;
         ));
         
@@ -267,7 +267,7 @@ __on_tick() -> (
                 t_uuid = t_ent~'uuid';
                 
                 if(t_uuid != owner && t_ent~'name' != owner && query(t_ent, 'health') > 0, (
-                    item_data = e~'item';
+                    item_data = vis~'item';
                     item_id = if(is_map(item_data), item_data:'id', item_data:0);
                     dmg = 2;
                     
@@ -283,8 +283,8 @@ __on_tick() -> (
                     particle('crit', new_pos, 15, 0.3, 0.3, 0.3, 0.2);
                     sound('entity.player.attack_strong', new_pos, 1.0, 1.0, 'player');
                     
-                    delete(global_thrown, uuid); 
-                    delete(global_immune, uuid); 
+                    delete(global_thrown, uuid);
+                    delete(global_immune, uuid);
                     delete(global_vel, uuid);
                     break();
                 ));
@@ -296,7 +296,6 @@ __on_tick() -> (
             delete(global_thrown, uuid);
             delete(global_immune, uuid);
             delete(global_vel, uuid);
-            sound('block.stone.break', new_pos, 0.5, 1.0, 'player');
         ));
     ));
 );
