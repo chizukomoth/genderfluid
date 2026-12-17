@@ -343,13 +343,12 @@ sync_advance(pc) -> (
 );
 
 // SYNC accepts "reboot" or "reboot <node>" for DOWN nodes; UP nodes are skipped.
-cal_sync(pc, input) -> (
+cal_sync(pc, cmd, arg, extra) -> (
     n = global_cal:'node';
-    answer = lower(input);
     correct = if(
         global_satellite:n,
-        answer == 'skip',
-        answer == 'reboot' || answer == 'reboot ' + lower(n)
+        cmd == 'skip' && arg == '' && extra == '',
+        cmd == 'reboot' && (arg == '' || arg == lower(n)) && extra == ''
     );
     if(correct, sync_advance(pc), sync_fail(pc))
 );
@@ -410,10 +409,10 @@ phase_cal(pc, cmd, arg) -> (
     )
 );
 
-answer_cal(pc, input, cmd, arg) -> (
+answer_cal(pc, cmd, arg, extra) -> (
     stage = global_cal:'stage';
     if(
-        stage == 1, cal_sync(pc, input),
+        stage == 1, cal_sync(pc, cmd, arg, extra),
         stage == 2, cal_freq(pc, cmd, arg),
         phase_cal(pc, cmd, arg)
     )
@@ -513,15 +512,17 @@ on_progress_done(args) -> (
 on_input(args) -> (
     [pc, input, who] = args;
     if(is_aeterna(pc), (
-        words = split(' +', trim(input));
-        cmd  = lower(words:0);
+        words = split(' +', input);
+        if(length(words) > 0 && words:0 == '', delete(words:0));
+        cmd  = if(length(words) > 0, lower(words:0), '');
         arg1 = if(length(words) > 1, lower(words:1), '');
         arg2 = if(length(words) > 2, lower(words:2), '');
+        arg3 = if(length(words) > 3, lower(words:3), '');
 
         // While calibrating, input goes to the game only.
         if(
             global_cal:'active' && global_cal_pc == pc,
-            if(cmd == 'cancel', cancel_cal(pc), answer_cal(pc, trim(input), cmd, arg1)),
+            if(cmd == 'cancel', cancel_cal(pc), answer_cal(pc, cmd, arg1, arg2 + if(arg3 == '', '', ' ' + arg3))),
             run_command(pc, cmd, arg1, arg2, who)
         )
     ))
