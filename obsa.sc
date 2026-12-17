@@ -513,7 +513,7 @@ on_progress_done(args) -> (
 on_input(args) -> (
     [pc, input, who] = args;
     if(is_aeterna(pc), (
-        words = split('\\s+', trim(input));
+        words = split(' +', trim(input));
         cmd  = lower(words:0);
         arg1 = if(length(words) > 1, lower(words:1), '');
         arg2 = if(length(words) > 2, lower(words:2), '');
