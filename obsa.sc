@@ -1,13 +1,10 @@
-// Aeterna Freax Enterprise — mock observatory diagnostics
-// Requires: Carpet + CompSystem 2.2.0
+
 // Load:    /script load aeterna_freax_mock_servers global
 // Install: /aeterna_freax_mock_servers install <monitor_pos>
 // Remove:  /aeterna_freax_mock_servers remove <monitor_pos>
 // Test:    ops.service <A-F> <on|off>
 // Check:   sd.check
-//
-// Demo only: satellite service states are simulated in this Scarpet script.
-// The real CompSystem server devices are not created or controlled here.
+
 
 __config() -> {
     'scope' -> 'global',
@@ -17,7 +14,14 @@ __config() -> {
     }
 };
 
-// Mock satellite service availability. D starts offline for testing.
+// ---------- constants ----------
+global_os = 'aeterna_freax';
+global_boot_label = 'Verifying nodes...';
+global_check_label = 'Checking nodes...';
+global_rule = '&8--------------------';
+global_nodes = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+// Mock satellite availability. D starts offline for testing.
 global_satellite = {
     'A' -> true,
     'B' -> true,
@@ -27,122 +31,150 @@ global_satellite = {
     'F' -> true
 };
 
-is_aeterna(pc) -> pc_info(pc):'os' == 'aeterna_freax';
+// ---------- state helpers ----------
+is_aeterna(pc) -> pc_info(pc):'os' == global_os;
 
-all_satellite_online() ->
-    global_satellite:'A' && global_satellite:'B' && global_satellite:'C' &&
-    global_satellite:'D' && global_satellite:'E' && global_satellite:'F';
+sat_total() -> length(global_nodes);
 
-// Compact two-node rows keep every visible line inside the monitor frame.
-satellite_pair_line(a, b) ->
-    '&7  ' + a + ': ' + if(global_satellite:a, '&aUP', '&cDOWN') +
-    '  ' + b + ': ' + if(global_satellite:b, '&aUP', '&cDOWN');
+sat_count() -> (
+    n = 0;
+    for(global_nodes, if(global_satellite:_, n += 1));
+    n
+);
 
-show_maintenance(pc) -> (
+all_up() -> sat_count() == sat_total();
+
+// ---------- drawing helpers ----------
+// One node, always four characters for the state so columns line up.
+sat_cell(n) -> '&f' + n + ' ' + if(global_satellite:n, '&aUP  ', '&cDOWN');
+
+sat_pair(a, b) -> ' ' + sat_cell(a) + '   ' + sat_cell(b);
+
+screen_head(sub) -> ['&b&lAETERNA FREAX', '&7' + sub];
+
+// ---------- screens ----------
+show_boot(pc) -> (
     pc_scale(pc, 1);
-    online = 0;
-    for(['A', 'B', 'C', 'D', 'E', 'F'], if(global_satellite:_, online += 1));
     pc_screen(pc,
-        '&bAETERNA FREAX',
-        '&cSYSTEM LOCKED',
+        screen_head('BOOT'),
+        global_rule,
+        '&fObservatory starting',
+        ''
+    );
+    pc_progress(pc, 60, global_boot_label)
+);
+
+show_desktop(pc, note) -> (
+    pc_scale(pc, 1);
+    pc_screen(pc,
+        screen_head('READY'),
+        global_rule,
+        '&aSYSTEM     ONLINE',
+        '&aSAT LINK   READY',
+        '&aNODES      ' + sat_count() + '/' + sat_total(),
         '',
-        '&7aet.obs.systems.',
-        '&7 satellite.service',
-        satellite_pair_line('A', 'B'),
-        satellite_pair_line('C', 'D'),
-        satellite_pair_line('E', 'F'),
-        '',
-        '&eONLINE: ' + online + '/6',
+        '&7Type &fhelp &7for list',
+        note,
+        '&7> _'
+    )
+);
+
+show_locked(pc, note) -> (
+    pc_scale(pc, 1);
+    pc_screen(pc,
+        screen_head('LOCKED'),
+        global_rule,
+        sat_pair('A', 'B'),
+        sat_pair('C', 'D'),
+        sat_pair('E', 'F'),
+        global_rule,
+        '&eNODES ONLINE ' + sat_count() + '/' + sat_total(),
+        '&c&lSYSTEM LOCKED',
+        note,
         '&eRun sd.check'
     )
 );
 
-show_desktop(pc) -> (
-    pc_scale(pc, 1);
-    pc_screen(pc,
-        '&bAETERNA FREAX',
-        '&7OBSERVATORY',
-        '',
-        '&aSYSTEM: ONLINE',
-        '&aSAT LINK: READY',
-        '',
-        '&7Type help'
-    )
+show_status(pc, note) -> (
+    if(all_up(), show_desktop(pc, note), show_locked(pc, note))
 );
 
 show_help(pc) -> (
     pc_scale(pc, 1);
     pc_screen(pc,
-        '&bAETERNA FREAX',
-        '&7COMMANDS',
-        '',
-        '&fsd.check  - scan',
-        '&fstatus    - status',
-        '&fhelp      - commands',
-        '',
-        '&7Test service:',
-        '&fops.service A off'
+        screen_head('COMMANDS'),
+        global_rule,
+        '&fsd.check    &7scan',
+        '&fstatus      &7show',
+        '&fops.service &7set',
+        '&fclear       &7redraw',
+        '&fhelp        &7list',
+        global_rule,
+        '&7Example:',
+        '&fops.service D on'
     )
 );
 
-start_mock_check(pc) -> (
-    // Native scale preserves the physical monitor's vertical layout.
+start_check(pc) -> (
     pc_scale(pc, 1);
     pc_screen(pc,
-        '&bAETERNA FREAX',
-        '&7OBSERVATORY CHECK',
-        '',
+        screen_head('SAT CHECK'),
+        global_rule,
         '&7aet.obs.systems.',
-        '&7 satellite.service',
-        '&fRequired: 6 nodes'
+        '&7  satellite.service',
+        '&fNodes required: 6',
+        ''
     );
-    // The built-in progress display wraps to the monitor's configured width.
-    pc_progress(pc, 80, 'Checking nodes...')
+    pc_progress(pc, 80, global_check_label)
 );
 
-show_mock_report(pc) -> (
+show_report(pc) -> (
     pc_scale(pc, 1);
-    online = 0;
-    for(['A', 'B', 'C', 'D', 'E', 'F'], if(global_satellite:_, online += 1));
+    n = sat_count();
     pc_screen(pc,
-        '&bAETERNA FREAX',
-        '&7SATELLITE CHECK',
-        '',
+        screen_head('SAT REPORT'),
+        global_rule,
         '&7aet.obs.systems.',
-        '&7 satellite.service',
-        satellite_pair_line('A', 'B'),
-        satellite_pair_line('C', 'D'),
-        satellite_pair_line('E', 'F'),
-        '',
-        '&eONLINE: ' + online + '/6',
-        if(online == 6, '&aLINK: READY', '&cLINK: BLOCKED'),
-        if(online == 6, '&aAccess granted', '&eRestore all nodes')
+        '&7  satellite.service',
+        sat_pair('A', 'B'),
+        sat_pair('C', 'D'),
+        sat_pair('E', 'F'),
+        global_rule,
+        '&eNODES ONLINE ' + n + '/' + sat_total(),
+        if(n == sat_total(),
+            '&a&lPASS  ALL NODES UP',
+            '&c&lFAIL  ' + (sat_total() - n) + ' DOWN'),
+        if(n == sat_total(), '&aAccess granted', '&eRestore all nodes')
     )
 );
 
-show_status(pc) -> (
-    if(all_satellite_online(), show_desktop(pc), show_maintenance(pc))
+// ---------- commands ----------
+set_node(pc, node, state) -> (
+    n = upper(node);
+    if(
+        !has(global_satellite, n), show_status(pc, '&cNode must be A-F'),
+        state != 'on' && state != 'off', show_status(pc, '&cState: on or off'),
+        (
+            global_satellite:n = (state == 'on');
+            show_status(pc, '&7' + n + ' set ' + if(state == 'on', '&aUP', '&cDOWN'))
+        )
+    )
 );
 
+// ---------- events ----------
 handle_event('pc_boot', _(args) -> (
     pc = args:0;
     if(!is_aeterna(pc), return());
-    // Use the native 1:1 scale: scale 0.75 expands the virtual rows to 16
-    // and moves the first text rows above the physical display area.
-    pc_scale(pc, 1);
-    pc_screen(pc,
-        '&bAETERNA FREAX',
-        '&7OBSERVATORY',
-        '',
-        '&fVerify services...'
-    );
-    pc_progress(pc, 60, 'Checking nodes...')
+    show_boot(pc)
 ));
 
 handle_event('pc_progress_done', _(args) -> (
     [pc, label] = args;
-    if(!is_aeterna(pc) || label != 'Checking nodes...', return());
-    if(all_satellite_online(), show_desktop(pc), show_mock_report(pc))
+    if(!is_aeterna(pc), return());
+    if(
+        label == global_boot_label, show_status(pc, ''),
+        label == global_check_label, show_report(pc)
+    )
 ));
 
 handle_event('pc_input', _(args) -> (
@@ -150,33 +182,15 @@ handle_event('pc_input', _(args) -> (
     if(!is_aeterna(pc), return());
     words = split(' ', input);
     cmd = words:0;
-    // Echo only the command name; player names and full input can exceed the line width.
-    pc_print(pc, '&7> ' + cmd);
+    arg1 = if(length(words) > 1, words:1, '');
+    arg2 = if(length(words) > 2, words:2, '');
     if(
-        cmd == 'help', show_help(pc),
-        cmd == 'sd.check', start_mock_check(pc),
-        cmd == 'status', show_status(pc),
-        cmd == 'clear', pc_clear(pc),
-        cmd == 'ops.service', (
-            node = if(length(words) > 1, words:1, '');
-            state = if(length(words) > 2, words:2, '');
-            if(!has(global_satellite, node),
-                pc_print(pc, '&cops.service A on'),
-                if(state == 'on' || state == 'off',
-                    global_satellite:node = state == 'on';
-                    pc_print(pc, '&7NODE ' + node + ': ' + if(state == 'on', '&aUP', '&cDOWN'));
-                    if(all_satellite_online(),
-                        pc_print(pc, '&aALL NODES UP'),
-                        pc_print(pc, '&cSYSTEM LOCKED')
-                    ),
-                    pc_print(pc, '&cUse on or off')
-                )
-            )
-        ),
-        !all_satellite_online(), (
-            pc_print(pc, '&cSYSTEM LOCKED');
-            pc_print(pc, '&7Run sd.check')
-        ),
-        pc_print(pc, '&cUnknown command')
+        cmd == '',            show_status(pc, ''),
+        cmd == 'help',        show_help(pc),
+        cmd == 'status',      show_status(pc, ''),
+        cmd == 'clear',       show_status(pc, ''),
+        cmd == 'sd.check',    start_check(pc),
+        cmd == 'ops.service', set_node(pc, arg1, arg2),
+        show_status(pc, '&cUnknown: ' + cmd)
     )
 ));
