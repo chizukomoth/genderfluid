@@ -38,13 +38,13 @@ global_next        = {'A' -> 'B', 'B' -> 'C', 'C' -> 'D', 'D' -> 'E', 'E' -> 'F'
 global_start_tick  = tick_time();
 
 // Island position copied by "copy coords" (X, Y, Z).
-global_island = [-45.1077,~,-170.0880];
+global_island = [-45.1077,10,-170.0880];
 // Extra values from the spec, not used yet: 689.25, 46.24
 
 // Mock satellite availability. D starts offline for testing.
 global_satellite = {
     'A' -> true, 'B' -> true, 'C' -> true,
-    'D' -> false, 'E' -> true, 'F' -> true
+    'D' -> true, 'E' -> true, 'F' -> true
 };
 
 // ---------- calibration state ----------
