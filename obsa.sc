@@ -210,7 +210,7 @@ show_report(pc) -> (
 );
 
 show_coords(pc) -> draw(pc, 'COORDS', [
-    '&a&lLASER ALIGNED',
+    '&a&lSATELLITE ALIGNED',
     '&a&lCOORDS COPIED',
     '',
     '&fX  &e' + global_island:0,
