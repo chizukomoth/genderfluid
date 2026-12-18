@@ -3,44 +3,23 @@ __config() -> {
     'stay_loaded' -> true
 };
 
-// 'sga' — шрифт minecraft:alt (руны зачарования)
-// 'ru'  — обычный читаемый русский
+// 'sga' — шрифт minecraft:alt (руны)
+// 'ru'  — обычный русский текст
 global_pad_mode = 'sga';
 global_pad_cooldown = {};
 
-_pad_has_data(it) -> (
-    if(!it || !it:2, return(false));
-    cd = null;
-    if(has(it:2, 'components'), (
-        comps = it:2:'components';
-        if(type(comps) == 'map' && has(comps, 'minecraft:custom_data'),
-            cd = comps:'minecraft:custom_data'
-        );
-    ));
-    if(!cd && has(it:2, 'minecraft:custom_data'), cd = it:2:'minecraft:custom_data');
-    if(!cd && has(it:2, 'custom_data'), cd = it:2:'custom_data');
-    if(!cd && has(it:2, 'tag'), cd = it:2:'tag');
-    if(!cd, cd = it:2);
-    if(type(cd) != 'map', return(false));
-    if(!has(cd, 'alien_pad'), return(false));
-    val = cd:'alien_pad';
-    return(val == 1 || val == true);
-);
-
-_pad_esc(s) -> (
+_esc(s) -> (
     s = replace(s, '\\', '\\\\');
     s = replace(s, '"', '\\"');
-    s = replace(s, '\'', '\\u0027');
     return(s);
 );
 
 _pad_tellraw(p, prefix, pcol, text, tcol, is_sga) -> (
     if(!p || p~'removed', return());
-    font_part = if(is_sga, ',"font":"minecraft:alt"', '');
-    extra = '{"text":"' + _pad_esc(text) + '","color":"' + tcol + '"' + font_part + '}';
-    js = '{"text":"' + _pad_esc(prefix) + '","color":"' + pcol + '","extra":[' + extra + ']}';
-    // Оборачиваем JSON в одинарные кавычки, чтобы пробелы не ломали tellraw
-    run('tellraw ' + p~'name' + ' \'' + js + '\'');
+    font_part = if(is_sga, ',font:"minecraft:alt"', '');
+    extra = '{text:"' + _esc(text) + '",color:"' + tcol + '"' + font_part + '}';
+    snbt = '{text:"' + _esc(prefix) + '",color:"' + pcol + '",extra:[' + extra + ']}';
+    run('execute as ' + p~'name' + ' run tellraw @s ' + snbt);
 );
 
 _pad_system(p, text, col) -> (
@@ -55,7 +34,9 @@ _pad_line(p, sga, ru) -> (
 );
 
 __on_player_uses_item(p, it, h) -> (
-    if(!_pad_has_data(it), return());
+    if(!it || !it:2, return());
+    cd = it:2:'components':'minecraft:custom_data';
+    if(!cd || cd:'alien_pad' != 1, return());
 
     p_name = p~'name';
     t = tick_time();
@@ -71,7 +52,7 @@ __on_player_uses_item(p, it, h) -> (
 
     _pad_system(p, 'Доступ к поврежденному сектору памяти...', '#AAAAAA');
 
-    // Для minecraft:alt только строчные a-z
+    // Для minecraft:alt — только строчные a-z, без апострофов
     _pad_line(p,
         'the target is very good at hiding, but...',
         'Цель очень хорошо умеет прятаться, но...'
