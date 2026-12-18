@@ -20,7 +20,7 @@ _cmd_spawn(player, args) -> (
     mode = args[2];
     profile = args[3];
     pose = if (length(args) >= 4, args[4], 'standing');
-    if (!(mode in global_modes), (
+    if (mode ~ global_modes == null, (
         print(player, '§cРежим: mimic | survivor | pvper');
         return();
     ));
@@ -28,28 +28,31 @@ _cmd_spawn(player, args) -> (
 );
 
 _cmd_egg(player) -> (
-    run('give ' + query(player, 'name') + ' minecraft:egg{MannequinEgg:1b} 1');
+    run('give ' + query(player, 'name') + ' minecraft:egg[custom_data={MannequinEgg:1b}] 1');
     print(player, '§aЯйцо призыва выдано.');
 );
 
 _spawn_mannequin(player, mode, profile, pose) -> (
     pos = query(player, 'pos');
-    nbt_str = '{profile:"' + profile + '",pose:"' + pose + '"}';
-    e = spawn('minecraft:mannequin', pos, nbt(nbt_str));
+    e = spawn('minecraft:mannequin', pos);
     if (e == null, (
         print(player, '§cНе удалось заспавнить манекена.');
         return();
     ));
-    nbt_e = query(e, 'nbt');
-    put(nbt_e, 'Mode', mode);
-    modify(e, 'nbt', nbt_e);
+    prof_nbt = if (profile ~ '.*:.*', {'texture' -> profile}, {'name' -> profile});
+    modify(e, 'nbt_merge', {
+        'profile' -> prof_nbt,
+        'pose' -> pose,
+        'Mode' -> mode
+    });
     print(player, '§aМанекен §e' + mode + '§a заспавнен.');
 );
 
 __on_tick() -> (
     mannequins = entity_selector('@e[type=minecraft:mannequin]');
-    for (m in mannequins,
-        mode = query(m, 'nbt:Mode');
+    for (m, mannequins,
+        nbt = query(m, 'nbt');
+        mode = get(nbt, 'Mode');
         if (mode == 'mimic', _mimic_tick(m));
         if (mode == 'survivor', _survivor_tick(m));
         if (mode == 'pvper', _pvper_tick(m));
@@ -61,23 +64,21 @@ _update_pose(e) -> (
     pos = query(e, 'pos');
     in_water = (block(pos) == 'water' || block(pos + [0, 0.5, 0]) == 'water');
     has_elytra = _has_elytra(e);
-    nbt = query(e, 'nbt');
-
     if (in_water,
-        modify(e, 'motion', 0, 0.04, 0);
-        put(nbt, 'Pose', 'swimming');
+        mot = query(e, 'motion');
+        modify(e, 'motion', mot[0], 0.04, mot[2]);
+        modify(e, 'nbt_merge', {'Pose' -> 'swimming'});
     ,
         if (has_elytra && !query(e, 'on_ground'),
-            put(nbt, 'Pose', 'fall_flying');
+            modify(e, 'nbt_merge', {'Pose' -> 'fall_flying'});
         ,
             if (query(e, 'on_ground') && _is_path_blocked(e),
-                put(nbt, 'Pose', 'crouching');
+                modify(e, 'nbt_merge', {'Pose' -> 'crouching'});
             ,
-                put(nbt, 'Pose', 'standing');
+                modify(e, 'nbt_merge', {'Pose' -> 'standing'});
             );
         );
     );
-    modify(e, 'nbt', nbt);
 );
 
 _is_path_blocked(e) -> (
@@ -95,24 +96,20 @@ _yaw_to_dir(yaw) -> (
 );
 
 _a_star(start, goal, max_nodes) -> (
-    open = [{pos: start, g: 0, f: _heuristic(start, goal), parent: null}];
+    open = [{'pos' -> start, 'g' -> 0, 'f' -> _heuristic(start, goal), 'parent' -> null}];
     closed = {};
     nodes = 0;
-
     while (length(open) > 0 && nodes < max_nodes,
         best_i = 0;
         best_f = open[0]:'f';
-        for (i = 1, length(open) - 1,
+        for (i, range(1, length(open)),
             if (open[i]:'f' < best_f, best_f = open[i]:'f'; best_i = i);
         );
         current = open[best_i];
-        remove(open, best_i);
+        delete(open, best_i);
         nodes += 1;
-
         if (current:'pos' == goal, return(_reconstruct_path(current)));
-
-        closed += current;
-
+        put(closed, str(current:'pos'), true);
         neighbors = [
             current:'pos' + [1, 0, 0],
             current:'pos' + [-1, 0, 0],
@@ -121,25 +118,22 @@ _a_star(start, goal, max_nodes) -> (
             current:'pos' + [0, 0, 1],
             current:'pos' + [0, 0, -1]
         ];
-
-        for (nb in neighbors,
-            if (_can_stand_at(nb) == false, continue());
-            if (nb in closed, continue());
-
+        for (nb, neighbors,
+            if (!_can_stand_at(nb), continue());
+            if (has(closed, str(nb)), continue());
             step_cost = if (nb[1] > current:'pos'[1], 1.5, 1);
             new_g = current:'g' + step_cost;
             new_f = new_g + _heuristic(nb, goal);
-
             existing = null;
-            for (o in open, if (o:'pos' == nb, existing = o; break()));
+            for (o, open, if (o:'pos' == nb, existing = o; break()));
             if (existing != null,
                 if (new_g < existing:'g',
-                    existing:'g' = new_g;
-                    existing:'f' = new_f;
-                    existing:'parent' = current;
+                    put(existing, 'g', new_g);
+                    put(existing, 'f', new_f);
+                    put(existing, 'parent', current);
                 );
             ,
-                open += [{pos: nb, g: new_g, f: new_f, parent: current}];
+                open += {'pos' -> nb, 'g' -> new_g, 'f' -> new_f, 'parent' -> current};
             );
         );
     );
@@ -164,10 +158,10 @@ _can_stand_at(pos) -> (
     feet = block(pos);
     head = block(pos + [0, 1, 0]);
     free = ['air', 'cave_air', 'water', 'lava', 'short_grass', 'tall_grass'];
-    if (!(feet in free), return(false));
-    if (!(head in free), return(false));
+    if (feet ~ free == null, return(false));
+    if (head ~ free == null, return(false));
     below = block(pos + [0, -1, 0]);
-    if (below == 'air' || below == 'cave_air', return(false));
+    if (below ~ ['air', 'cave_air'], return(false));
     return(true);
 );
 
@@ -180,17 +174,14 @@ _move_along_path(e, path, speed) -> (
     dz = next[2] + 0.5 - pos[2];
     len = sqrt(dx*dx + dz*dz);
     if (len < 0.1, return());
-
     vx = (dx / len) * speed;
     vz = (dz / len) * speed;
-
-    if (dy > 0.5,
-        if (query(e, 'on_ground'),
-            modify(e, 'jump');
-        );
+    mot = query(e, 'motion');
+    if (dy > 0.5 && query(e, 'on_ground'),
+        modify(e, 'motion', vx, 0.42, vz);
+    ,
+        modify(e, 'motion', vx, mot[1], vz);
     );
-
-    modify(e, 'motion', vx, query(e, 'motion_y'), vz);
 );
 
 _mimic_tick(m) -> (
@@ -198,20 +189,16 @@ _mimic_tick(m) -> (
     nearest = null;
     min_d = 999;
     mpos = query(m, 'pos');
-    for (p in players,
-        d = distance(mpos, query(p, 'pos'));
+    for (p, players,
+        d = _dist(mpos, query(p, 'pos'));
         if (d < min_d, min_d = d; nearest = p);
     );
     if (nearest == null || min_d > 30, return());
-
     target = query(nearest, 'pos');
     goal = [floor(target[0]), floor(target[1]), floor(target[2])];
     start = [floor(mpos[0]), floor(mpos[1]), floor(mpos[2])];
     path = _a_star(start, goal, 200);
-    if (length(path) > 1,
-        _move_along_path(m, path, 0.15);
-    );
-
+    if (length(path) > 1, _move_along_path(m, path, 0.15));
     modify(m, 'yaw', query(nearest, 'yaw'));
     modify(m, 'pitch', query(nearest, 'pitch'));
     _copy_equipment(m, nearest);
@@ -226,67 +213,65 @@ _survivor_tick(m) -> (
         goal = [floor(tpos[0]), floor(tpos[1]), floor(tpos[2])];
         start = [floor(pos[0]), floor(pos[1]), floor(pos[2])];
         path = _a_star(start, goal, 150);
-        if (length(path) > 1,
-            _move_along_path(m, path, 0.12);
-        );
-        if (distance(pos, tpos) < 2,
-            _pickup_item(m, target_item);
-        );
+        if (length(path) > 1, _move_along_path(m, path, 0.12));
+        if (_dist(pos, tpos) < 2, _pickup_item(m, target_item));
     ,
         if (rand(100) < 5,
+            start = [floor(pos[0]), floor(pos[1]), floor(pos[2])];
             goal = start + [rand(5)-2, 0, rand(5)-2];
             path = _a_star(start, goal, 100);
             if (length(path) > 1, _move_along_path(m, path, 0.1));
         );
     );
-
-    if (rand(300) == 0,
-        _place_sign_near(m);
-    );
+    if (rand(300) == 0, _place_sign_near(m));
 );
 
 _pickup_item(m, item) -> (
-    modify(item, 'discard');
     item_nbt = query(item, 'nbt');
-    id = get(item_nbt, 'id');
-    if (id != null,
-        slot = _slot_for_item(id);
-        if (slot != null,
-            _equip_item(m, slot, item_nbt);
+    stack = get(item_nbt, 'Item');
+    modify(item, 'discard');
+    if (stack != null,
+        id = get(stack, 'id');
+        if (id != null,
+            slot = _slot_for_item(id);
+            if (slot != null, _equip_item(m, slot, stack));
         );
     );
 );
 
 _slot_for_item(id) -> (
-    if (id ~ 'helmet' || id ~ 'head', return('HEAD'));
-    if (id ~ 'chestplate' || id ~ 'elytra', return('CHEST'));
-    if (id ~ 'leggings', return('LEGS'));
-    if (id ~ 'boots', return('FEET'));
-    if (id ~ 'sword' || id ~ 'axe' || id ~ 'pickaxe' || id ~ 'shovel', return('MAINHAND'));
+    if (id ~ '.*helmet.*', return('head'));
+    if (id ~ '.*chestplate.*' || id ~ '.*elytra.*', return('chest'));
+    if (id ~ '.*leggings.*', return('legs'));
+    if (id ~ '.*boots.*', return('feet'));
+    if (id ~ '.*sword.*' || id ~ '.*axe.*' || id ~ '.*pickaxe.*' || id ~ '.*shovel.*', return('mainhand'));
     return(null);
 );
 
-_equip_item(e, slot, item_nbt) -> (
+_equip_item(e, slot, item_stack) -> (
     nbt = query(e, 'nbt');
     equip = get(nbt, 'equipment');
     if (equip == null, equip = {});
-    put(equip, slot, item_nbt);
-    put(nbt, 'equipment', equip);
-    modify(e, 'nbt', nbt);
+    put(equip, slot, item_stack);
+    modify(e, 'nbt_merge', {'equipment' -> equip});
 );
 
 _pvper_tick(m) -> (
     pos = query(m, 'pos');
-    target_uuid = query(m, 'nbt:Target');
+    nbt = query(m, 'nbt');
     target_entity = null;
-    if (target_uuid != null,
-        target_entity = entity_id(target_uuid);
+
+    target_name = get(nbt, 'TargetName');
+    if (target_name != null,
+        target_entity = player(target_name);
     );
+
     if (target_entity == null,
         entities = entity_area('*', pos, 15);
-        for (e in entities,
+        for (e, entities,
             if (e == m, continue());
             if (query(e, 'type') == 'player', continue());
+            if (query(e, 'type') == 'minecraft:mannequin', continue());
             if (query(e, 'category') != 'hostile', continue());
             name = query(e, 'name');
             if (name != null && name != '', continue());
@@ -294,10 +279,12 @@ _pvper_tick(m) -> (
             break();
         );
     );
+
     if (target_entity == null, return());
+    if (query(target_entity, 'health') <= 0, return());
 
     tpos = query(target_entity, 'pos');
-    dist = distance(pos, tpos);
+    dist = _dist(pos, tpos);
 
     if (dist > 10 && _has_elytra(m),
         _fly_with_elytra(m, tpos);
@@ -305,19 +292,23 @@ _pvper_tick(m) -> (
         goal = [floor(tpos[0]), floor(tpos[1]), floor(tpos[2])];
         start = [floor(pos[0]), floor(pos[1]), floor(pos[2])];
         path = _a_star(start, goal, 200);
-        if (length(path) > 1,
-            _move_along_path(m, path, 0.18);
-        );
+        if (length(path) > 1, _move_along_path(m, path, 0.18));
     );
 
     if (dist < 3,
-        h = query(target_entity, 'health');
-        if (h != null, modify(target_entity, 'health', h - 2));
+        now = tick_time();
+        last = get(nbt, 'LastAttack');
+        if (last == null || now - last >= 20,
+            damage_type = if (query(target_entity, 'type') == 'player', 'player', 'mob');
+            modify(target_entity, 'damage', 2, damage_type, m);
+            modify(m, 'nbt_merge', {'LastAttack' -> now});
+        );
     );
 );
 
 _has_elytra(e) -> (
-    equip = query(e, 'nbt:equipment');
+    nbt = query(e, 'nbt');
+    equip = get(nbt, 'equipment');
     if (equip == null, return(false));
     chest = get(equip, 'chest');
     if (chest == null, return(false));
@@ -331,42 +322,67 @@ _fly_with_elytra(e, target) -> (
     dz = target[2] - pos[2];
     len = sqrt(dx*dx + dy*dy + dz*dz);
     if (len < 0.1, return());
-
-    modify(e, 'fall_flying', true);
+    modify(e, 'nbt_merge', {'FallFlying' -> 1b});
     modify(e, 'motion', (dx/len)*0.6, (dy/len)*0.6, (dz/len)*0.6);
 );
 
 _place_sign_near(m) -> (
     pos = query(m, 'pos');
-    for (dy = 1, 3, (
+    for (dy, [1, 2, 3],
         p = pos + [0, dy, 0];
         if (block(p) == 'air',
-            set(p, 'oak_sign', {'text' -> 'Привет от манекена!'});
+            set(p, 'oak_sign', {'front_text' -> {'messages' -> ['"Привет от манекена!"', '""', '""', '""']}});
             break();
         );
-    ));
+    );
 );
 
 _copy_equipment(dst, src) -> (
-    src_equip = query(src, 'nbt:equipment');
+    src_nbt = query(src, 'nbt');
+    src_equip = get(src_nbt, 'equipment');
     if (src_equip == null, return());
-    dst_nbt = query(dst, 'nbt');
-    put(dst_nbt, 'equipment', src_equip);
-    modify(dst, 'nbt', dst_nbt);
+    modify(dst, 'nbt_merge', {'equipment' -> src_equip});
 );
 
-distance(a, b) -> (
+_dist(a, b) -> (
     dx = a[0] - b[0];
     dy = a[1] - b[1];
     dz = a[2] - b[2];
-    sqrt(dx*dx + dy*dy + dz*dz);
+    return(sqrt(dx*dx + dy*dy + dz*dz));
+);
+
+_is_mannequin_egg(item_tuple) -> (
+    if (item_tuple:0 != 'minecraft:egg', return(false));
+    nbt = item_tuple:2;
+    if (nbt == null, return(false));
+    custom = get(nbt, 'custom_data');
+    if (custom == null, custom = get(nbt, 'minecraft:custom_data'));
+    if (custom != null && get(custom, 'MannequinEgg') == 1, return(true));
+    comp = get(nbt, 'components');
+    if (comp != null,
+        custom = get(comp, 'minecraft:custom_data');
+        if (custom != null && get(custom, 'MannequinEgg') == 1, return(true));
+    );
+    return(false);
+);
+
+__on_player_uses_item(player, item_tuple, hand) -> (
+    if (!_is_mannequin_egg(item_tuple), return());
+    _spawn_mannequin(player, 'survivor', query(player, 'name'), 'standing');
+    slot = query(player, 'selected_slot');
+    cnt = item_tuple:1;
+    if (cnt > 1,
+        inventory_set(player, slot, cnt - 1, 'minecraft:egg', item_tuple:2);
+    ,
+        inventory_set(player, slot, 0, 'minecraft:egg');
+    );
 );
 
 __on_player_attacks_entity(player, entity) -> (
-    if (query(entity, 'type') != 'mannequin', return());
-    nbt = query(entity, 'nbt');
-    put(nbt, 'Mode', 'pvper');
-    put(nbt, 'Target', query(player, 'uuid'));
-    modify(entity, 'nbt', nbt);
+    if (query(entity, 'type') != 'minecraft:mannequin', return());
+    modify(entity, 'nbt_merge', {
+        'Mode' -> 'pvper',
+        'TargetName' -> query(player, 'name')
+    });
     print(player, '§cМанекен разозлился!');
 );
