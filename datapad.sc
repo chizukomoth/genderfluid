@@ -24,7 +24,9 @@ _pad_has_data(it) -> (
 
 _pad_send(p, comp) -> (
     if(!p || p~'removed', return());
-    run_command('tellraw ' + p~'name' + ' ' + encode_json(comp));
+    // Экранируем JSON для передачи в аргумент команды tellraw
+    js = replace(encode_json(comp), '"', '\\"');
+    run('tellraw ' + p~'name' + ' ' + js);
 );
 
 _pad_system(p, text, color) -> (
