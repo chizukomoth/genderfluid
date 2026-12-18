@@ -3,8 +3,8 @@ __config() -> {
     'stay_loaded' -> true
 };
 
-// 'sga' — шрифт minecraft:alt (руны)
-// 'ru'  — обычный русский текст
+// 'sga' — шрифт minecraft:alt (руны стола зачарования)
+// 'ru'  — обычный читаемый русский текст
 global_pad_mode = 'sga';
 global_pad_cooldown = {};
 
@@ -16,19 +16,20 @@ _esc(s) -> (
 
 _pad_tellraw(p, prefix, pcol, text, tcol, is_sga) -> (
     if(!p || p~'removed', return());
-    font_part = if(is_sga, ',font:"minecraft:alt"', '');
-    extra = '{text:"' + _esc(text) + '",color:"' + tcol + '"' + font_part + '}';
-    snbt = '{text:"' + _esc(prefix) + '",color:"' + pcol + '",extra:[' + extra + ']}';
-    run('execute as ' + p~'name' + ' run tellraw @s ' + snbt);
+    font = if(is_sga, ',"font":"minecraft:alt"', '');
+    extra = '{"text":"' + _esc(text) + '","color":"' + tcol + '"' + font + '}';
+    js = '{"text":"' + _esc(prefix) + '","color":"' + pcol + '","extra":[' + extra + ']}';
+    // В Brigadier JSON с пробелами обязан быть в кавычках:
+    run('tellraw ' + p~'name' + ' \'' + js + '\'');
 );
 
 _pad_system(p, text, col) -> (
     _pad_tellraw(p, '[СИСТЕМА] ', '#AA00AA', text, col, false);
 );
 
-_pad_line(p, sga, ru) -> (
+_pad_line(p, sga_en, ru) -> (
     if(global_pad_mode == 'sga',
-        _pad_tellraw(p, '> ', '#555555', sga, '#AA00AA', true),
+        _pad_tellraw(p, '> ', '#555555', sga_en, '#AA00AA', true),
         _pad_tellraw(p, '> ', '#555555', ru, '#AA00AA', false)
     )
 );
@@ -41,18 +42,18 @@ __on_player_uses_item(p, it, h) -> (
     p_name = p~'name';
     t = tick_time();
 
-    if(has(global_pad_cooldown, p_name) && t < global_pad_cooldown:p_name, (
+    if(has(global_pad_cooldown, p_name) && t < global_pad_cooldown:p_name,
         display_title(p, 'actionbar', format('#FF5555 СИСТЕМА ЗАБЛОКИРОВАНА'), 0, 30, 5);
-        return('cancel');
-    ));
-    global_pad_cooldown:p_name = t + 140;
+        return('cancel')
+    );
+    global_pad_cooldown:p_name = t + 120;
 
     sound('block.respawn_anchor.deplete', pos(p), 1.0, 0.5, 'player');
     sound('block.note_block.bit', pos(p), 1.0, 0.5, 'player');
 
     _pad_system(p, 'Доступ к поврежденному сектору памяти...', '#AAAAAA');
 
-    // Для minecraft:alt — только строчные a-z, без апострофов
+    // Для шрифта minecraft:alt нужны только строчные a-z
     _pad_line(p,
         'the target is very good at hiding, but...',
         'Цель очень хорошо умеет прятаться, но...'
@@ -61,6 +62,7 @@ __on_player_uses_item(p, it, h) -> (
     particle('sculk_soul', pos(p), 10, 0.5, 1.0, 0.5, 0.05);
     modify(p, 'effect', 'nausea', 80, 0, false, false);
 
+    // Часть 1 (через 2 секунды)
     schedule(40, _(outer(p)) -> (
         if(p && !p~'removed', (
             sound('block.note_block.bit', pos(p), 1.0, 0.7, 'player');
@@ -72,6 +74,7 @@ __on_player_uses_item(p, it, h) -> (
         ))
     ));
 
+    // Часть 2 (через 4 секунды)
     schedule(80, _(outer(p)) -> (
         if(p && !p~'removed', (
             sound('block.note_block.bit', pos(p), 1.0, 0.9, 'player');
@@ -82,6 +85,7 @@ __on_player_uses_item(p, it, h) -> (
         ))
     ));
 
+    // Часть 3 (через 6 секунд)
     schedule(120, _(outer(p)) -> (
         if(p && !p~'removed', (
             sound('block.amethyst_block.resonate', pos(p), 1.0, 0.5, 'player');
