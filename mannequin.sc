@@ -1,0 +1,372 @@
+__config() -> {
+    'command_permission' -> 'ops'
+};
+
+global_modes = ['mimic', 'survivor', 'pvper'];
+
+__on_player_command(player, command) -> (
+    if (command ~= 'mannequin', return());
+    args = split(command, ' ');
+    if (length(args) < 2, return());
+    if (args[1] == 'spawn', _cmd_spawn(player, args));
+    if (args[1] == 'egg', _cmd_egg(player));
+);
+
+_cmd_spawn(player, args) -> (
+    if (length(args) < 3, (
+        print(player, '§cИспользование: /mannequin spawn <mode> <profile> [pose]');
+        return();
+    ));
+    mode = args[2];
+    profile = args[3];
+    pose = if (length(args) >= 4, args[4], 'standing');
+    if (!(mode in global_modes), (
+        print(player, '§cРежим: mimic | survivor | pvper');
+        return();
+    ));
+    _spawn_mannequin(player, mode, profile, pose);
+);
+
+_cmd_egg(player) -> (
+    run('give ' + query(player, 'name') + ' minecraft:egg{MannequinEgg:1b} 1');
+    print(player, '§aЯйцо призыва выдано.');
+);
+
+_spawn_mannequin(player, mode, profile, pose) -> (
+    pos = query(player, 'pos');
+    nbt_str = '{profile:"' + profile + '",pose:"' + pose + '"}';
+    e = spawn('minecraft:mannequin', pos, nbt(nbt_str));
+    if (e == null, (
+        print(player, '§cНе удалось заспавнить манекена.');
+        return();
+    ));
+    nbt_e = query(e, 'nbt');
+    put(nbt_e, 'Mode', mode);
+    modify(e, 'nbt', nbt_e);
+    print(player, '§aМанекен §e' + mode + '§a заспавнен.');
+);
+
+__on_tick() -> (
+    mannequins = entity_selector('@e[type=minecraft:mannequin]');
+    for (m in mannequins,
+        mode = query(m, 'nbt:Mode');
+        if (mode == 'mimic', _mimic_tick(m));
+        if (mode == 'survivor', _survivor_tick(m));
+        if (mode == 'pvper', _pvper_tick(m));
+        _update_pose(m);
+    );
+);
+
+_update_pose(e) -> (
+    pos = query(e, 'pos');
+    in_water = (block(pos) == 'water' || block(pos + [0, 0.5, 0]) == 'water');
+    has_elytra = _has_elytra(e);
+    nbt = query(e, 'nbt');
+
+    if (in_water,
+        modify(e, 'motion', 0, 0.04, 0);
+        put(nbt, 'Pose', 'swimming');
+    ,
+        if (has_elytra && !query(e, 'on_ground'),
+            put(nbt, 'Pose', 'fall_flying');
+        ,
+            if (query(e, 'on_ground') && _is_path_blocked(e),
+                put(nbt, 'Pose', 'crouching');
+            ,
+                put(nbt, 'Pose', 'standing');
+            );
+        );
+    );
+    modify(e, 'nbt', nbt);
+);
+
+_is_path_blocked(e) -> (
+    yaw = query(e, 'yaw');
+    dir = _yaw_to_dir(yaw);
+    pos = query(e, 'pos');
+    front = pos + dir * 0.7;
+    b = block(front);
+    return(b != 'air' && b != 'water' && b != 'lava');
+);
+
+_yaw_to_dir(yaw) -> (
+    rad = yaw * 3.14159 / 180;
+    return([-sin(rad), 0, cos(rad)]);
+);
+
+_a_star(start, goal, max_nodes) -> (
+    open = [{pos: start, g: 0, f: _heuristic(start, goal), parent: null}];
+    closed = {};
+    nodes = 0;
+
+    while (length(open) > 0 && nodes < max_nodes,
+        best_i = 0;
+        best_f = open[0]:'f';
+        for (i = 1, length(open) - 1,
+            if (open[i]:'f' < best_f, best_f = open[i]:'f'; best_i = i);
+        );
+        current = open[best_i];
+        remove(open, best_i);
+        nodes += 1;
+
+        if (current:'pos' == goal, return(_reconstruct_path(current)));
+
+        closed += current;
+
+        neighbors = [
+            current:'pos' + [1, 0, 0],
+            current:'pos' + [-1, 0, 0],
+            current:'pos' + [0, 1, 0],
+            current:'pos' + [0, -1, 0],
+            current:'pos' + [0, 0, 1],
+            current:'pos' + [0, 0, -1]
+        ];
+
+        for (nb in neighbors,
+            if (_can_stand_at(nb) == false, continue());
+            if (nb in closed, continue());
+
+            step_cost = if (nb[1] > current:'pos'[1], 1.5, 1);
+            new_g = current:'g' + step_cost;
+            new_f = new_g + _heuristic(nb, goal);
+
+            existing = null;
+            for (o in open, if (o:'pos' == nb, existing = o; break()));
+            if (existing != null,
+                if (new_g < existing:'g',
+                    existing:'g' = new_g;
+                    existing:'f' = new_f;
+                    existing:'parent' = current;
+                );
+            ,
+                open += [{pos: nb, g: new_g, f: new_f, parent: current}];
+            );
+        );
+    );
+    return([]);
+);
+
+_heuristic(a, b) -> (
+    return(abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2]));
+);
+
+_reconstruct_path(node) -> (
+    path = [];
+    cur = node;
+    while (cur != null,
+        path = [cur:'pos'] + path;
+        cur = cur:'parent';
+    );
+    return(path);
+);
+
+_can_stand_at(pos) -> (
+    feet = block(pos);
+    head = block(pos + [0, 1, 0]);
+    free = ['air', 'cave_air', 'water', 'lava', 'short_grass', 'tall_grass'];
+    if (!(feet in free), return(false));
+    if (!(head in free), return(false));
+    below = block(pos + [0, -1, 0]);
+    if (below == 'air' || below == 'cave_air', return(false));
+    return(true);
+);
+
+_move_along_path(e, path, speed) -> (
+    if (length(path) < 2, return());
+    pos = query(e, 'pos');
+    next = path[1];
+    dx = next[0] + 0.5 - pos[0];
+    dy = next[1] - pos[1];
+    dz = next[2] + 0.5 - pos[2];
+    len = sqrt(dx*dx + dz*dz);
+    if (len < 0.1, return());
+
+    vx = (dx / len) * speed;
+    vz = (dz / len) * speed;
+
+    if (dy > 0.5,
+        if (query(e, 'on_ground'),
+            modify(e, 'jump');
+        );
+    );
+
+    modify(e, 'motion', vx, query(e, 'motion_y'), vz);
+);
+
+_mimic_tick(m) -> (
+    players = player('*');
+    nearest = null;
+    min_d = 999;
+    mpos = query(m, 'pos');
+    for (p in players,
+        d = distance(mpos, query(p, 'pos'));
+        if (d < min_d, min_d = d; nearest = p);
+    );
+    if (nearest == null || min_d > 30, return());
+
+    target = query(nearest, 'pos');
+    goal = [floor(target[0]), floor(target[1]), floor(target[2])];
+    start = [floor(mpos[0]), floor(mpos[1]), floor(mpos[2])];
+    path = _a_star(start, goal, 200);
+    if (length(path) > 1,
+        _move_along_path(m, path, 0.15);
+    );
+
+    modify(m, 'yaw', query(nearest, 'yaw'));
+    modify(m, 'pitch', query(nearest, 'pitch'));
+    _copy_equipment(m, nearest);
+);
+
+_survivor_tick(m) -> (
+    pos = query(m, 'pos');
+    items = entity_area('minecraft:item', pos, 12);
+    if (length(items) > 0,
+        target_item = items[0];
+        tpos = query(target_item, 'pos');
+        goal = [floor(tpos[0]), floor(tpos[1]), floor(tpos[2])];
+        start = [floor(pos[0]), floor(pos[1]), floor(pos[2])];
+        path = _a_star(start, goal, 150);
+        if (length(path) > 1,
+            _move_along_path(m, path, 0.12);
+        );
+        if (distance(pos, tpos) < 2,
+            _pickup_item(m, target_item);
+        );
+    ,
+        if (rand(100) < 5,
+            goal = start + [rand(5)-2, 0, rand(5)-2];
+            path = _a_star(start, goal, 100);
+            if (length(path) > 1, _move_along_path(m, path, 0.1));
+        );
+    );
+
+    if (rand(300) == 0,
+        _place_sign_near(m);
+    );
+);
+
+_pickup_item(m, item) -> (
+    modify(item, 'discard');
+    item_nbt = query(item, 'nbt');
+    id = get(item_nbt, 'id');
+    if (id != null,
+        slot = _slot_for_item(id);
+        if (slot != null,
+            _equip_item(m, slot, item_nbt);
+        );
+    );
+);
+
+_slot_for_item(id) -> (
+    if (id ~ 'helmet' || id ~ 'head', return('HEAD'));
+    if (id ~ 'chestplate' || id ~ 'elytra', return('CHEST'));
+    if (id ~ 'leggings', return('LEGS'));
+    if (id ~ 'boots', return('FEET'));
+    if (id ~ 'sword' || id ~ 'axe' || id ~ 'pickaxe' || id ~ 'shovel', return('MAINHAND'));
+    return(null);
+);
+
+_equip_item(e, slot, item_nbt) -> (
+    nbt = query(e, 'nbt');
+    equip = get(nbt, 'equipment');
+    if (equip == null, equip = {});
+    put(equip, slot, item_nbt);
+    put(nbt, 'equipment', equip);
+    modify(e, 'nbt', nbt);
+);
+
+_pvper_tick(m) -> (
+    pos = query(m, 'pos');
+    target_uuid = query(m, 'nbt:Target');
+    target_entity = null;
+    if (target_uuid != null,
+        target_entity = entity_id(target_uuid);
+    );
+    if (target_entity == null,
+        entities = entity_area('*', pos, 15);
+        for (e in entities,
+            if (e == m, continue());
+            if (query(e, 'type') == 'player', continue());
+            if (query(e, 'category') != 'hostile', continue());
+            name = query(e, 'name');
+            if (name != null && name != '', continue());
+            target_entity = e;
+            break();
+        );
+    );
+    if (target_entity == null, return());
+
+    tpos = query(target_entity, 'pos');
+    dist = distance(pos, tpos);
+
+    if (dist > 10 && _has_elytra(m),
+        _fly_with_elytra(m, tpos);
+    ,
+        goal = [floor(tpos[0]), floor(tpos[1]), floor(tpos[2])];
+        start = [floor(pos[0]), floor(pos[1]), floor(pos[2])];
+        path = _a_star(start, goal, 200);
+        if (length(path) > 1,
+            _move_along_path(m, path, 0.18);
+        );
+    );
+
+    if (dist < 3,
+        h = query(target_entity, 'health');
+        if (h != null, modify(target_entity, 'health', h - 2));
+    );
+);
+
+_has_elytra(e) -> (
+    equip = query(e, 'nbt:equipment');
+    if (equip == null, return(false));
+    chest = get(equip, 'chest');
+    if (chest == null, return(false));
+    return(get(chest, 'id') == 'minecraft:elytra');
+);
+
+_fly_with_elytra(e, target) -> (
+    pos = query(e, 'pos');
+    dx = target[0] - pos[0];
+    dy = target[1] - pos[1];
+    dz = target[2] - pos[2];
+    len = sqrt(dx*dx + dy*dy + dz*dz);
+    if (len < 0.1, return());
+
+    modify(e, 'fall_flying', true);
+    modify(e, 'motion', (dx/len)*0.6, (dy/len)*0.6, (dz/len)*0.6);
+);
+
+_place_sign_near(m) -> (
+    pos = query(m, 'pos');
+    for (dy = 1, 3, (
+        p = pos + [0, dy, 0];
+        if (block(p) == 'air',
+            set(p, 'oak_sign', {'text' -> 'Привет от манекена!'});
+            break();
+        );
+    ));
+);
+
+_copy_equipment(dst, src) -> (
+    src_equip = query(src, 'nbt:equipment');
+    if (src_equip == null, return());
+    dst_nbt = query(dst, 'nbt');
+    put(dst_nbt, 'equipment', src_equip);
+    modify(dst, 'nbt', dst_nbt);
+);
+
+distance(a, b) -> (
+    dx = a[0] - b[0];
+    dy = a[1] - b[1];
+    dz = a[2] - b[2];
+    sqrt(dx*dx + dy*dy + dz*dz);
+);
+
+__on_player_attacks_entity(player, entity) -> (
+    if (query(entity, 'type') != 'mannequin', return());
+    nbt = query(entity, 'nbt');
+    put(nbt, 'Mode', 'pvper');
+    put(nbt, 'Target', query(player, 'uuid'));
+    modify(entity, 'nbt', nbt);
+    print(player, '§cМанекен разозлился!');
+);
