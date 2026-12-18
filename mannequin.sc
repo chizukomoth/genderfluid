@@ -15,6 +15,7 @@ __config() -> {
 
 global_manny_target = {};
 global_last_attack = {};
+global_manny_hp = {};
 
 _cmd_spawn(profile) -> (
     _cmd_spawn_pose(profile, 'standing');
@@ -36,6 +37,7 @@ _cmd_spawn_pose(profile, pose) -> (
         'Pose' -> pose,
         'pose' -> pose
     });
+    put(global_manny_hp, e~'uuid', query(e, 'health'));
     print(p, '§aМанекен заспавнен.');
 );
 
@@ -44,15 +46,6 @@ _cmd_egg() -> (
     if(!p, return());
     run('give ' + p~'name' + ' minecraft:egg[minecraft:custom_data={MannequinEgg:1b}] 1');
     print(p, '§aЯйцо призыва выдано.');
-);
-
-__on_entity_damaged(entity, source, amount, cause) -> (
-    if(!entity, return());
-    typ = entity~'type';
-    if(!(typ ~ 'mannequin'), return());
-    if(source && !source~'removed', (
-        put(global_manny_target, entity~'uuid', source);
-    ));
 );
 
 __on_tick() -> (
@@ -78,51 +71,99 @@ _update_pose(e) -> (
     ));
 );
 
+_nearest_player(pos) -> (
+    plist = players();
+    nearest = null;
+    min_d = 999;
+    for(plist, (
+        p = _;
+        if(p && !p~'removed', (
+            d = _dist(pos, query(p, 'pos'));
+            if(d < min_d, min_d = d; nearest = p);
+        ));
+    ));
+    return(nearest);
+);
+
 _mannequin_tick(m) -> (
     uid = m~'uuid';
     mpos = query(m, 'pos');
+    hp = query(m, 'health');
+    if(!has(global_manny_hp, uid), put(global_manny_hp, uid, hp));
+    if(hp < get(global_manny_hp, uid), (
+        put(global_manny_hp, uid, hp);
+        nearest = _nearest_player(mpos);
+        if(nearest, put(global_manny_target, uid, nearest));
+    ));
     target = get(global_manny_target, uid);
     if(target && (target~'removed' || query(target, 'health') <= 0), (
         delete(global_manny_target, uid);
         target = null;
     ));
-    if(!target, return());
+    if(!target, (
+        modify(m, 'motion', [0, 0, 0]);
+        return();
+    ));
     tpos = query(target, 'pos');
     dx = tpos:0 - mpos:0;
-    dy = tpos:1 - mpos:1;
     dz = tpos:2 - mpos:2;
-    dist = sqrt(dx*dx + dy*dy + dz*dz);
+    dist = sqrt(dx*dx + dz*dz);
     if(dist < 0.1, return());
-    hp = query(m, 'health');
-    if(hp <= 10, (
-        vx = -dx / dist * 0.3;
-        vz = -dz / dist * 0.3;
-        modify(m, 'motion', [vx, 0.1, vz]);
+    flee = hp <= 8;
+    if(flee, (
+        vx = -dx / dist * 0.2;
+        vz = -dz / dist * 0.2;
         yaw = atan2(-dx, dz) * 180 / PI;
-        modify(m, 'yaw', yaw);
     ), (
-        vx = dx / dist * 0.2;
-        vz = dz / dist * 0.2;
-        modify(m, 'motion', [vx, 0.1, vz]);
+        vx = dx / dist * 0.15;
+        vz = dz / dist * 0.15;
         yaw = atan2(-dx, dz) * 180 / PI;
-        modify(m, 'yaw', yaw);
-        if(dist < 3, (
-            now = tick_time();
-            last = get(global_last_attack, uid);
-            if(last == null || now - last >= 20, (
-                dmg = _weapon_damage(m);
-                modify(target, 'health', query(target, 'health') - dmg);
-                put(global_last_attack, uid, now);
-                particle('damage_indicator', tpos + [0, 1, 0], 3, 0.2, 0.2, 0.2, 0.05);
-            ));
+    ));
+    new_x = mpos:0 + vx;
+    new_z = mpos:2 + vz;
+    new_y = mpos:1;
+    bx = floor(new_x); by = floor(new_y); bz = floor(new_z);
+    b1 = block([bx, by, bz]);
+    b2 = block([bx, by + 1, bz]);
+    free_blocks = ['air', 'cave_air', 'water', 'lava', 'short_grass', 'tall_grass'];
+    if((free_blocks ~ b1) && (free_blocks ~ b2), (
+        below = block([bx, by - 1, bz]);
+        if(below == 'air' || below == 'cave_air', new_y = new_y - 0.4);
+        modify(m, 'pos', [new_x, new_y, new_z]);
+    ));
+    modify(m, 'yaw', yaw);
+    modify(m, 'motion', [0, 0, 0]);
+    if(!flee && dist < 3, (
+        now = tick_time();
+        last = get(global_last_attack, uid);
+        if(last == null || now - last >= 20, (
+            dmg = if(_has_sword(m), 4, 1);
+            modify(target, 'health', query(target, 'health') - dmg);
+            put(global_last_attack, uid, now);
+            particle('damage_indicator', tpos + [0, 1, 0], 3, 0.2, 0.2, 0.2, 0.05);
         ));
     ));
 );
 
-_weapon_damage(m) -> (
-    holds = query(m, 'holds');
-    if(holds && holds:0 ~ '.*sword.*', return(4));
-    return(1);
+_has_sword(m) -> (
+    h = query(m, 'holds');
+    if(!h, return(false));
+    if(type(h) == 'list' && length(h) > 0 && type(h:0) == 'list', (
+        for(h, (
+            id = _:0;
+            if(id ~ '.*sword.*', return(true));
+        ));
+        return(false);
+    ));
+    id = h:0;
+    return(id ~ '.*sword.*');
+);
+
+_dist(a, b) -> (
+    dx = a:0 - b:0;
+    dy = a:1 - b:1;
+    dz = a:2 - b:2;
+    return(sqrt(dx*dx + dy*dy + dz*dz));
 );
 
 _is_mannequin_egg(item_tuple) -> (
@@ -152,4 +193,11 @@ __on_player_uses_item(player, item_tuple, hand) -> (
         inventory_set(player, slot, 0);
     ));
     return('cancel');
+);
+
+__on_player_attacks_entity(player, entity) -> (
+    if(!entity, return());
+    typ = entity~'type';
+    if(!(typ ~ 'mannequin'), return());
+    put(global_manny_target, entity~'uuid', player);
 );
