@@ -322,7 +322,7 @@ _fly_with_elytra(e, target) -> (
     dz = target[2] - pos[2];
     len = sqrt(dx*dx + dy*dy + dz*dz);
     if (len < 0.1, return());
-    modify(e, 'nbt_merge', {'FallFlying' -> 1b});
+    modify(e, 'nbt_merge', {'FallFlying' -> 1});
     modify(e, 'motion', (dx/len)*0.6, (dy/len)*0.6, (dz/len)*0.6);
 );
 
