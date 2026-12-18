@@ -26,7 +26,7 @@ _cmd_spawn_default(mode, profile) -> (
 _cmd_spawn(mode, profile, pose) -> (
     p = player();
     if(!p, return());
-    if(index_of(global_modes, mode) == null, (
+    if((global_modes ~ mode) == null, (
         print(p, '§cРежим: mimic | survivor | pvper');
         return();
     ));
@@ -188,8 +188,8 @@ _can_stand_at(pos) -> (
     feet = block(pos);
     head = block(pos + [0, 1, 0]);
     free = ['air', 'cave_air', 'water', 'lava', 'short_grass', 'tall_grass'];
-    if(index_of(free, feet) == null, return(false));
-    if(index_of(free, head) == null, return(false));
+    if((free ~ feet) == null, return(false));
+    if((free ~ head) == null, return(false));
     below = block(pos + [0, -1, 0]);
     if(below == 'air' || below == 'cave_air', return(false));
     return(true);
