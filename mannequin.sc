@@ -5,7 +5,7 @@ __config() -> {
 global_modes = ['mimic', 'survivor', 'pvper'];
 
 __on_player_command(player, command) -> (
-    if (command ~= 'mannequin', return());
+    if (command != 'mannequin', return());
     args = split(command, ' ');
     if (length(args) < 2, return());
     if (args[1] == 'spawn', _cmd_spawn(player, args));
