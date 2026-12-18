@@ -3,45 +3,119 @@ __config() -> {
     'stay_loaded' -> true
 };
 
+// 'sga' — настоящий SGA-шрифт (minecraft:alt)
+// 'ru'  — обычный читаемый русский
+// 'en'  — обычный читаемый английский
+global_pad_mode = 'sga';
+
 global_pad_cooldown = {};
 
+_pad_has_data(it) -> (
+    if(!it || !it:2, return(false));
+    data = it:2;
+    cd = null;
+    if(data:'components', cd = data:'components':'minecraft:custom_data');
+    if(!cd && data:'minecraft:custom_data', cd = data:'minecraft:custom_data');
+    if(!cd && data:'custom_data', cd = data:'custom_data');
+    if(!cd, cd = data);
+    if(!cd, return(false));
+    return(cd:'alien_pad' == 1);
+);
+
+_pad_send(p, comp) -> (
+    if(!p || p~'removed', return());
+    run_command('tellraw ' + p~'name' + ' ' + encode_json(comp));
+);
+
+_pad_system(p, text, color) -> (
+    _pad_send(p, {
+        'text': '[СИСТЕМА] ',
+        'color': '#AA00AA',
+        'extra': [
+            {
+                'text': text,
+                'color': color
+            }
+        ]
+    });
+);
+
+_pad_line(p, sga_en, ru, en) -> (
+    if(global_pad_mode == 'sga',
+        _pad_send(p, {
+            'text': '> ',
+            'color': '#555555',
+            'extra': [
+                {
+                    'text': sga_en,
+                    'color': '#AA00AA',
+                    'font': 'minecraft:alt'
+                }
+            ]
+        })
+    ,
+        _pad_send(p, {
+            'text': '> ',
+            'color': '#555555',
+            'extra': [
+                {
+                    'text': if(global_pad_mode == 'en', en, ru),
+                    'color': '#AA00AA'
+                }
+            ]
+        })
+    )
+);
+
 __on_player_uses_item(p, it, h) -> (
-    if(!it || !it:2, return());
-    cd = it:2:'components':'minecraft:custom_data';
-    if(!cd || cd:'alien_pad' != 1, return());
-    
+    if(!_pad_has_data(it), return());
+
     p_name = p~'name';
     t = tick_time();
-    
+
     if(has(global_pad_cooldown, p_name) && t < global_pad_cooldown:p_name,
         display_title(p, 'actionbar', format('#FF5555 СИСТЕМА ЗАБЛОКИРОВАНА'), 0, 30, 5);
         return('cancel')
     );
-    global_pad_cooldown:p_name = t + 120; // Кулдаун 6 секунд
-    
+    global_pad_cooldown:p_name = t + 140; // 7 сек, чтобы не перекрывало 6-сек сцену
+
     sound('block.respawn_anchor.deplete', pos(p), 1.0, 0.5, 'player');
     sound('block.note_block.bit', pos(p), 1.0, 0.5, 'player');
-    
-    print(p, format('#AA00AA [СИСТЕМА] ', '#AAAAAA Доступ к поврежденному сектору памяти...'));
-    print(p, format('#555555 > ', '#AA00AA ' + 'ℸ ̣ ⍑ ᒷ  ℸ ̣ ᔑ ∷ ⊣ ᒷ ℸ ̣  ╎ ᓭ  ⍊ ᒷ ∷ ||  ⊣ 𝙹 𝙹 ↸  ᔑ ℸ ̣  ⍑ ╎ ↸ ╎ リ ⊣ ,  ʖ ⚍ ℸ ̣ ...'));
-    
+
+    _pad_system(p, 'Доступ к поврежденному сектору памяти...', '#AAAAAA');
+
+    // ВАЖНО: для minecraft:alt текст должен быть в нижнем регистре a-z
+    _pad_line(p,
+        'the target is very good at hiding, but...',
+        'Цель очень хорошо умеет прятаться, но...',
+        'The target is very good at hiding, but...'
+    );
+
     particle('sculk_soul', pos(p), 10, 0.5, 1.0, 0.5, 0.05);
     modify(p, 'effect', 'nausea', 80, 0, false, false);
-    
+
     // Часть 1 (через 2 секунды)
     schedule(40, _(outer(p)) -> (
         if(p && !p~'removed', (
             sound('block.note_block.bit', pos(p), 1.0, 0.7, 'player');
-            print(p, format('#555555 > ', '#AA00AA ' + 'ᓭ ⍑ ᒷ  ∴ 𝙹 リ ’ ℸ ̣  ⊣ ᒷ ℸ ̣  ᔑ ∴ ᔑ ||  ∴ ╎ ℸ ̣ ⍑  ╎ ℸ ̣ .  𝙹 ⚍ ∷  ʖ 𝙹 ↸ ╎ ᒷ ᓭ  ᔑ ∷ ᒷ  ⎓ ᔑ ∷  ℸ ̣ 𝙹 𝙹 ...'));
+            _pad_line(p,
+                'she won\'t get away with it. our bodies are far too...',
+                'Ей это с рук не сойдёт. Наши тела слишком уж...',
+                'She won\'t get away with it. Our bodies are far too...'
+            );
             particle('sculk_charge_pop', pos(p), 5, 0.5, 0.5, 0.5, 0);
         ))
     ));
-    
+
     // Часть 2 (через 4 секунды)
     schedule(80, _(outer(p)) -> (
         if(p && !p~'removed', (
             sound('block.note_block.bit', pos(p), 1.0, 0.9, 'player');
-            print(p, format('#555555 > ', '#AA00AA ' + '╎ ꖎ ꖎ - ᓭ ⚍ ╎ ℸ ̣ ᒷ ↸  ⎓ 𝙹 ∷  ℸ ̣ ⍑ ᒷ  ᒷ リ ⍊ ╎ ∷ 𝙹 リ ᒲ ᒷ リ ℸ ̣  𝙹 リ  ℸ ̣ ⍑ ╎ ᓭ  ╎ ᓭ ꖎ ᔑ リ ↸ ...'));
+            _pad_line(p,
+                'ill-suited for the environment on this island...',
+                '...плохо приспособлены к условиям на этом острове...',
+                '...ill-suited for the environment on this island...'
+            );
         ))
     ));
 
@@ -49,12 +123,20 @@ __on_player_uses_item(p, it, h) -> (
     schedule(120, _(outer(p)) -> (
         if(p && !p~'removed', (
             sound('block.amethyst_block.resonate', pos(p), 1.0, 0.5, 'player');
-            print(p, format('#555555 > ', '#AA00AA ' + '⚍ リ ꖎ ╎ ꖎ ᒷ  ⍑ ᒷ ∷ ᓭ .  ╎ ⎓  ∴ ᒷ  ↸ 𝙹 リ ’ ℸ ̣  ᒲ ᔑ リ ᔑ ⊣ ᒷ  ℸ ̣ 𝙹 ...'));
-            print(p, format('#555555 > ', '#AA00AA ' + 'ᓵ ᔑ ℸ ̣ ᓵ ⍑  ⍑ ᒷ ∷  ∴ ╎ ℸ ̣ ⍑ ╎ リ  ᔑ リ  ⍑ 𝙹 ⚍ ∷  ᔑ リ ↸  ᔑ  ⍑ ᔑ ꖎ ⎓ ...'));
-            print(p, format('#AA00AA [СИСТЕМА] ', '#FF5555 ОШИБКА. СВЯЗЬ ПРЕРВАНА.'));
+            _pad_line(p,
+                'unlike hers. if we don\'t manage to...',
+                '...в отличие от её. Если мы не успеем...',
+                '...unlike hers. If we don\'t manage to...'
+            );
+            _pad_line(p,
+                'catch her within an hour and a half...',
+                '...поймать её за полтора часа...',
+                '...catch her within an hour and a half...'
+            );
+            _pad_system(p, 'ОШИБКА. СВЯЗЬ ПРЕРВАНА.', '#FF5555');
             particle('sculk_soul', pos(p), 20, 0.5, 0.5, 0.5, 0.1);
         ))
     ));
-    
+
     return('cancel')
 );
