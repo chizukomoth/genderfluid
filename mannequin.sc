@@ -61,14 +61,15 @@ __on_tick() -> (
     if(length(mannequins) == 0, return());
     for(mannequins, (
         m = _;
-        if(!m || m~'removed', return());
-        uid = m~'uuid';
-        mode = get(global_manny_mode, uid);
-        if(!mode, mode = 'survivor');
-        if(mode == 'mimic', _mimic_tick(m));
-        if(mode == 'survivor', _survivor_tick(m));
-        if(mode == 'pvper', _pvper_tick(m));
-        _update_pose(m);
+        if(m && !m~'removed', (
+            uid = m~'uuid';
+            mode = get(global_manny_mode, uid);
+            if(!mode, mode = 'survivor');
+            if(mode == 'mimic', _mimic_tick(m));
+            if(mode == 'survivor', _survivor_tick(m));
+            if(mode == 'pvper', _pvper_tick(m));
+            _update_pose(m);
+        ));
     ));
 );
 
@@ -79,15 +80,15 @@ _update_pose(e) -> (
     if(in_water, (
         mot = query(e, 'motion');
         modify(e, 'motion', [mot:0, 0.04, mot:2]);
-        modify(e, 'nbt', {'pose' -> 'swimming'});
+        modify(e, 'nbt_merge', {'pose' -> 'swimming'});
     ), (
         if(has_elytra && !query(e, 'on_ground'), (
-            modify(e, 'nbt', {'pose' -> 'fall_flying'});
+            modify(e, 'nbt_merge', {'pose' -> 'fall_flying'});
         ), (
             if(query(e, 'on_ground') && _is_path_blocked(e), (
-                modify(e, 'nbt', {'pose' -> 'crouching'});
+                modify(e, 'nbt_merge', {'pose' -> 'crouching'});
             ), (
-                modify(e, 'nbt', {'pose' -> 'standing'});
+                modify(e, 'nbt_merge', {'pose' -> 'standing'});
             ));
         ));
     ));
@@ -286,7 +287,7 @@ _equip_item(e, slot, item_stack) -> (
     equip = get(nbt, 'equipment');
     if(equip == null, equip = {});
     put(equip, slot, item_stack);
-    modify(e, 'nbt', {'equipment' -> equip});
+    modify(e, 'nbt_merge', {'equipment' -> equip});
 );
 
 _pvper_tick(m) -> (
@@ -301,15 +302,16 @@ _pvper_tick(m) -> (
 
     if(target_entity == null, (
         entities = entity_area('living', pos, [15, 15, 15]);
-        for(entities, (
-            e = _;
-            if(e == m, return());
-            typ = e~'type';
-            if(typ == 'player' || typ ~ 'mannequin', return());
-            if(typ == 'item' || typ == 'armor_stand', return());
-            target_entity = e;
-            break();
-        ));
+        loop(length(entities), i = _;
+            e = entities:i;
+            if(e != m, (
+                typ = e~'type';
+                if(!(typ == 'player' || typ ~ 'mannequin' || typ == 'item' || typ == 'armor_stand'), (
+                    target_entity = e;
+                    break();
+                ));
+            ));
+        );
     ));
 
     if(target_entity == null, return());
@@ -354,7 +356,7 @@ _fly_with_elytra(e, target) -> (
     dz = target:2 - pos:2;
     len = sqrt(dx*dx + dy*dy + dz*dz);
     if(len < 0.1, return());
-    modify(e, 'nbt', {'FallFlying' -> 1});
+    modify(e, 'nbt_merge', {'FallFlying' -> 1});
     modify(e, 'motion', [(dx/len)*0.6, (dy/len)*0.6, (dz/len)*0.6]);
 );
 
@@ -373,7 +375,7 @@ _copy_equipment(dst, src) -> (
     src_nbt = query(src, 'nbt');
     src_equip = get(src_nbt, 'equipment');
     if(src_equip == null, return());
-    modify(dst, 'nbt', {'equipment' -> src_equip});
+    modify(dst, 'nbt_merge', {'equipment' -> src_equip});
 );
 
 _dist(a, b) -> (
