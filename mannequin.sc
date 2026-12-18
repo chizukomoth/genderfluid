@@ -3,7 +3,8 @@ __config() -> {
     'stay_loaded' -> true,
     'command_permission' -> 'ops',
     'commands' -> {
-        'spawn <mode> <profile> [pose]' -> '_cmd_spawn',
+        'spawn <mode> <profile>' -> '_cmd_spawn_default',
+        'spawn <mode> <profile> <pose>' -> '_cmd_spawn',
         'egg' -> '_cmd_egg'
     },
     'arguments' -> {
@@ -17,6 +18,10 @@ global_modes = ['mimic', 'survivor', 'pvper'];
 global_manny_mode = {};
 global_manny_target = {};
 global_last_attack = {};
+
+_cmd_spawn_default(mode, profile) -> (
+    _cmd_spawn(mode, profile, 'standing');
+);
 
 _cmd_spawn(mode, profile, pose) -> (
     p = player();
