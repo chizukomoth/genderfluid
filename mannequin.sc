@@ -26,7 +26,7 @@ _cmd_spawn_default(mode, profile) -> (
 _cmd_spawn(mode, profile, pose) -> (
     p = player();
     if(!p, return());
-    if((global_modes ~ mode) == null, (
+    if(!(global_modes ~ mode), (
         print(p, '§cРежим: mimic | survivor | pvper');
         return();
     ));
@@ -44,13 +44,18 @@ _cmd_egg() -> (
 _spawn_mannequin(player, mode, profile, pose) -> (
     pos = query(player, 'pos');
     prof = if(profile ~ '.*:.*', {'texture' -> profile}, {'name' -> profile});
-    nbt = {'profile' -> prof, 'pose' -> pose};
-    e = spawn('mannequin', pos, nbt);
-    if(!e, e = spawn('minecraft:mannequin', pos, nbt));
+    e = spawn('mannequin', pos);
+    if(!e, e = spawn('minecraft:mannequin', pos));
     if(!e, (
         print(player, '§cНе удалось заспавнить манекена.');
         return();
     ));
+    modify(e, 'nbt_merge', {
+        'profile' -> prof,
+        'Pose' -> pose,
+        'pose' -> pose,
+        'Mode' -> mode
+    });
     put(global_manny_mode, e~'uuid', mode);
     print(player, '§aМанекен §e' + mode + '§a заспавнен.');
 );
@@ -64,6 +69,10 @@ __on_tick() -> (
         if(m && !m~'removed', (
             uid = m~'uuid';
             mode = get(global_manny_mode, uid);
+            if(!mode, (
+                nbt = query(m, 'nbt');
+                mode = get(nbt, 'Mode');
+            ));
             if(!mode, mode = 'survivor');
             if(mode == 'mimic', _mimic_tick(m));
             if(mode == 'survivor', _survivor_tick(m));
@@ -80,15 +89,15 @@ _update_pose(e) -> (
     if(in_water, (
         mot = query(e, 'motion');
         modify(e, 'motion', [mot:0, 0.04, mot:2]);
-        modify(e, 'nbt_merge', {'pose' -> 'swimming'});
+        modify(e, 'nbt_merge', {'Pose' -> 'swimming', 'pose' -> 'swimming'});
     ), (
         if(has_elytra && !query(e, 'on_ground'), (
-            modify(e, 'nbt_merge', {'pose' -> 'fall_flying'});
+            modify(e, 'nbt_merge', {'Pose' -> 'fall_flying', 'pose' -> 'fall_flying'});
         ), (
             if(query(e, 'on_ground') && _is_path_blocked(e), (
-                modify(e, 'nbt_merge', {'pose' -> 'crouching'});
+                modify(e, 'nbt_merge', {'Pose' -> 'crouching', 'pose' -> 'crouching'});
             ), (
-                modify(e, 'nbt_merge', {'pose' -> 'standing'});
+                modify(e, 'nbt_merge', {'Pose' -> 'standing', 'pose' -> 'standing'});
             ));
         ));
     ));
@@ -189,8 +198,8 @@ _can_stand_at(pos) -> (
     feet = block(pos);
     head = block(pos + [0, 1, 0]);
     free = ['air', 'cave_air', 'water', 'lava', 'short_grass', 'tall_grass'];
-    if((free ~ feet) == null, return(false));
-    if((free ~ head) == null, return(false));
+    if(!(free ~ feet), return(false));
+    if(!(free ~ head), return(false));
     below = block(pos + [0, -1, 0]);
     if(below == 'air' || below == 'cave_air', return(false));
     return(true);
@@ -296,6 +305,10 @@ _pvper_tick(m) -> (
     target_entity = null;
 
     target_name = get(global_manny_target, uid);
+    if(target_name == null, (
+        nbt = query(m, 'nbt');
+        target_name = get(nbt, 'TargetName');
+    ));
     if(target_name != null, (
         target_entity = player(target_name);
     ));
@@ -421,5 +434,6 @@ __on_player_attacks_entity(player, entity) -> (
     uid = entity~'uuid';
     put(global_manny_mode, uid, 'pvper');
     put(global_manny_target, uid, player~'name');
+    modify(entity, 'nbt_merge', {'Mode' -> 'pvper', 'TargetName' -> player~'name'});
     print(player, '§cМанекен разозлился!');
 );
