@@ -1,15 +1,14 @@
 __config() -> {
-    'scope' -> 'global',
+    'scope' -> 'player',
     'commands' -> {
-        'door add <id> <from> <to>' -> 'door_add',
-        'door remove <id>' -> 'door_remove',
-        'door link <id>' -> 'door_link',
-        'assign keycard <id>' -> 'assign_keycard'
+        'door add ' -> ['door_add', null, null, null],
+        'door remove ' -> ['door_remove', null],
+        'door link ' -> ['door_link', null]
     },
     'arguments' -> {
         'id' -> {'type' -> 'term'},
-        'from' -> {'type' -> 'pos'},
-        'to' -> {'type' -> 'pos'}
+        'from' -> {'type' -> 'pos', 'loaded' -> true},
+        'to' -> {'type' -> 'pos', 'loaded' -> true}
     }
 };
 
@@ -43,14 +42,6 @@ door_link(id) -> (
     doors = put(doors, id, put(get(doors, id), 'link', pos(hit)));
     save_doors(doors);
     print(player(), str('Дверь %s привязана к блоку', id));
-);
-
-assign_keycard(id) -> (
-    slot = player():'selected_slot';
-    stack = inventory_get(player(), slot);
-    if(stack == null || stack:1 == 0, return(print(player(), 'Возьмите предмет в руку')));
-    inventory_set(player(), slot, stack:1, stack:0, {'components' -> {'minecraft:custom_data' -> {'keycard' -> id}}});
-    print(player(), str('Предмет теперь ключ-карта %s', id));
 );
 
 keycard_of(item) -> (
