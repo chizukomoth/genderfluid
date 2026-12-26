@@ -3,10 +3,10 @@ __config() -> {
     'stay_loaded' -> true,
     'command_permission' -> 'ops',
     'commands' -> {
-        'pos1' -> _() -> select_look('pos1'),
-        'pos2' -> _() -> select_look('pos2'),
-        'pos1 <pos>' -> ['select_point', 'pos1'],
-        'pos2 <pos>' -> ['select_point', 'pos2'],
+        'pos_a' -> _() -> select_look('pos_a'),
+        'pos_b' -> _() -> select_look('pos_b'),
+        'pos_a <pos>' -> ['select_point', 'pos_a'],
+        'pos_b <pos>' -> ['select_point', 'pos_b'],
         'create <id>' -> 'cmd_create',
         'link <id>' -> 'cmd_link_look',
         'link <id> <pos>' -> 'cmd_link',
@@ -67,22 +67,22 @@ select_point(point, key) -> (
 cmd_create(id) -> (
     name = str(player());
     sel = global_selection:name;
-    if(!sel || !has(sel, 'pos1') || !has(sel, 'pos2'),
-        return(error_msg('Сначала выбери pos1 и pos2'))
+    if(!sel || !has(sel, 'pos_a') || !has(sel, 'pos_b'),
+        return(error_msg('Сначала выбери pos_a и pos_b'))
     );
     if(has(global_doors, id),
         return(error_msg('Дверь с таким ID уже есть'))
     );
-    a = sel:'pos1';
-    b = sel:'pos2';
+    a = sel:'pos_a';
+    b = sel:'pos_b';
     size = (abs(a:0 - b:0) + 1) * (abs(a:1 - b:1) + 1) * (abs(a:2 - b:2) + 1);
     if(size > global_max_volume,
         return(error_msg(str('Слишком большая область: %d блоков', size)))
     );
     global_doors:id = {
         'dim' -> sel:'dim',
-        'pos1' -> a,
-        'pos2' -> b,
+        'pos_a' -> a,
+        'pos_b' -> b,
         'readers' -> [],
         'open' -> false,
         'blocks' -> []
@@ -144,8 +144,8 @@ card_fits(card, id) -> card == id || (card == 'ENTRANCE' && (id ~ 'ENTRANCE') !=
 
 open_door(id) -> (
     door = global_doors:id;
-    a = door:'pos1';
-    b = door:'pos2';
+    a = door:'pos_a';
+    b = door:'pos_b';
     saved = [];
     volume(a, b,
         if(!air(_),
