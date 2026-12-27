@@ -128,15 +128,26 @@ cmd_unlink(id) -> (
     ok_msg(str('Все наблюдатели отключены от %s', id))
 );
 
+strip_quotes(v) -> replace(str(v), '"', '');
+
 card_ids(nbt) -> (
-    if(!nbt, return([]));
-    ids = nbt:global_ids_path;
-    if(!ids, ids = []);
-    if(type(ids) != 'list', ids = [ids]);
-    old = nbt:global_tag_path;
-    if(old,
-        old = replace(str(old), '"', '');
-        if((ids ~ old) == null, ids += old);
+    ids = [];
+    if(nbt,
+        raw = nbt:global_ids_path;
+        if(raw,
+            s = strip_quotes(raw);
+            if(s != '',
+                for(split(s, ','),
+                    v = strip_quotes(_);
+                    if(v != '' && (ids ~ v) == null, ids += v)
+                )
+            )
+        );
+        old = nbt:global_tag_path;
+        if(old,
+            v = strip_quotes(old);
+            if(v != '' && (ids ~ v) == null, ids += v)
+        )
     );
     ids
 );
@@ -152,10 +163,10 @@ cmd_assign(id) -> (
     if(!nbt, nbt = {});
     ids = card_ids(nbt);
     if((ids ~ id) == null, ids += id);
-    put(nbt, global_ids_path, ids);
+    put(nbt, global_ids_path, '"' + join(',', ids) + '"');
     delete(nbt, global_tag_path);
     inventory_set(p, slot, item:1, item:0, nbt);
-    ok_msg(str('ID %s добавлен (всего ID: %d)', id, length(ids)))
+    ok_msg(str('ID %s добавлен. Всего на карте: %d', id, length(ids)))
 );
 
 cmd_clear() -> (
