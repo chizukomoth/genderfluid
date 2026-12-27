@@ -12,6 +12,7 @@ __config() -> {
         'link <id> <pos>' -> 'cmd_link',
         'unlink <id>' -> 'cmd_unlink',
         'assign <id>' -> 'cmd_assign',
+        'clear' -> 'cmd_clear',
         'close <id>' -> 'cmd_close',
         'remove <id>' -> 'cmd_remove',
         'list' -> 'cmd_list'
@@ -27,6 +28,7 @@ __config() -> {
 global_doors = {};
 global_selection = {};
 global_tag_path = 'components."minecraft:custom_data".keycard_id';
+global_ids_path = 'components."minecraft:custom_data".keycard_ids';
 global_max_volume = 4096;
 
 __on_start() -> (
@@ -37,7 +39,6 @@ __on_start() -> (
 save_doors() -> write_file('doors', 'json', global_doors);
 
 error_msg(text) -> print(format('r ' + text));
-
 ok_msg(text) -> print(format('l ' + text));
 
 looked_block() -> (
@@ -127,6 +128,19 @@ cmd_unlink(id) -> (
     ok_msg(str('Все наблюдатели отключены от %s', id))
 );
 
+card_ids(nbt) -> (
+    if(!nbt, return([]));
+    ids = nbt:global_ids_path;
+    if(!ids, ids = []);
+    if(type(ids) != 'list', ids = [ids]);
+    old = nbt:global_tag_path;
+    if(old,
+        old = replace(str(old), '"', '');
+        if((ids ~ old) == null, ids += old);
+    );
+    ids
+);
+
 cmd_assign(id) -> (
     p = player();
     slot = p ~ 'selected_slot';
@@ -135,12 +149,36 @@ cmd_assign(id) -> (
         return(error_msg('Возьми предмет в основную руку'))
     );
     nbt = item:2;
-    put(nbt, global_tag_path, '"' + id + '"');
+    if(!nbt, nbt = {});
+    ids = card_ids(nbt);
+    if((ids ~ id) == null, ids += id);
+    put(nbt, global_ids_path, ids);
+    delete(nbt, global_tag_path);
     inventory_set(p, slot, item:1, item:0, nbt);
-    ok_msg(str('Предмету присвоен ID %s', id))
+    ok_msg(str('ID %s добавлен (всего ID: %d)', id, length(ids)))
 );
 
-card_fits(card, id) -> card == id || (card == 'ENTRANCE' && (id ~ 'ENTRANCE') != null);
+cmd_clear() -> (
+    p = player();
+    slot = p ~ 'selected_slot';
+    item = inventory_get(p, slot);
+    if(!item,
+        return(error_msg('Возьми предмет в основную руку'))
+    );
+    nbt = item:2;
+    if(!nbt, nbt = {});
+    delete(nbt, global_ids_path);
+    delete(nbt, global_tag_path);
+    inventory_set(p, slot, item:1, item:0, nbt);
+    ok_msg('Все ID с карты удалены')
+);
+
+card_fits(ids, id) -> (
+    if(!ids, return(false));
+    if((ids ~ id) != null, return(true));
+    if((ids ~ 'ENTRANCE') != null && (id ~ 'ENTRANCE') != null, return(true));
+    false
+);
 
 open_door(id) -> (
     door = global_doors:id;
@@ -223,13 +261,11 @@ __on_player_right_clicks_block(player, item_tuple, hand, block, face, hitvec) ->
         global_doors:_:'dim' == dim && (global_doors:_:'readers' ~ point) != null
     );
     if(!linked, return());
-    card = null;
-    if(item_tuple,
-        nbt = item_tuple:2;
-        card = nbt:global_tag_path
-    );
-    if(card == null, return());
-    matched = filter(linked, card_fits(card, _));
+    if(!item_tuple, return());
+    nbt = item_tuple:2;
+    ids = card_ids(nbt);
+    if(length(ids) == 0, return());
+    matched = filter(linked, card_fits(ids, _));
     if(!matched,
         display_title(player, 'actionbar', format('r Доступ запрещён'));
         return('cancel')
