@@ -27,8 +27,6 @@ __config() -> {
 
 global_doors = {};
 global_selection = {};
-global_tag_path = 'components."minecraft:custom_data".keycard_id';
-global_ids_path = 'components."minecraft:custom_data".keycard_ids';
 global_max_volume = 4096;
 
 __on_start() -> (
@@ -130,25 +128,49 @@ cmd_unlink(id) -> (
 
 strip_quotes(v) -> replace(str(v), '"', '');
 
+get_custom_data(nbt) -> (
+    if(!nbt, return(null));
+    comp = nbt:'components';
+    if(!comp || type(comp) != 'map', return(null));
+    cd = comp:'minecraft:custom_data';
+    if(!cd || type(cd) != 'map', return(null));
+    cd
+);
+
+ensure_custom_data(nbt) -> (
+    comp = nbt:'components';
+    if(!comp || type(comp) != 'map', (
+        comp = {};
+        put(nbt, 'components', comp)
+    ));
+    cd = comp:'minecraft:custom_data';
+    if(!cd || type(cd) != 'map', (
+        cd = {};
+        put(comp, 'minecraft:custom_data', cd)
+    ));
+    cd
+);
+
 card_ids(nbt) -> (
     ids = [];
-    if(nbt,
-        raw = nbt:global_ids_path;
-        if(raw,
+    cd = get_custom_data(nbt);
+    if(cd, (
+        raw = cd:'keycard_ids';
+        if(raw, (
             s = strip_quotes(raw);
-            if(s != '',
-                for(split(s, ','),
+            if(s != '', (
+                for(split(s, ','), (
                     v = strip_quotes(_);
                     if(v != '' && (ids ~ v) == null, ids += v)
-                )
-            )
-        );
-        old = nbt:global_tag_path;
-        if(old,
+                ))
+            ))
+        ));
+        old = cd:'keycard_id';
+        if(old, (
             v = strip_quotes(old);
             if(v != '' && (ids ~ v) == null, ids += v)
-        )
-    );
+        ))
+    ));
     ids
 );
 
@@ -160,13 +182,14 @@ cmd_assign(id) -> (
         return(error_msg('Возьми предмет в основную руку'))
     );
     nbt = item:2;
-    if(!nbt, nbt = {});
+    if(!nbt || type(nbt) != 'map', nbt = {});
     ids = card_ids(nbt);
     if((ids ~ id) == null, ids += id);
-    put(nbt, global_ids_path, '"' + join(',', ids) + '"');
-    delete(nbt, global_tag_path);
+    cd = ensure_custom_data(nbt);
+    put(cd, 'keycard_ids', join(',', ids));
+    delete(cd, 'keycard_id');
     inventory_set(p, slot, item:1, item:0, nbt);
-    ok_msg(str('ID %s добавлен. Всего на карте: %d', id, length(ids)))
+    ok_msg(str('ID %s добавлен. Всего на карте: %d (%s)', id, length(ids), join(', ', ids)))
 );
 
 cmd_clear() -> (
@@ -177,9 +200,12 @@ cmd_clear() -> (
         return(error_msg('Возьми предмет в основную руку'))
     );
     nbt = item:2;
-    if(!nbt, nbt = {});
-    delete(nbt, global_ids_path);
-    delete(nbt, global_tag_path);
+    if(!nbt || type(nbt) != 'map', nbt = {});
+    cd = get_custom_data(nbt);
+    if(cd, (
+        delete(cd, 'keycard_ids');
+        delete(cd, 'keycard_id')
+    ));
     inventory_set(p, slot, item:1, item:0, nbt);
     ok_msg('Все ID с карты удалены')
 );
