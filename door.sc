@@ -151,25 +151,29 @@ ensure_custom_data(nbt) -> (
     cd
 );
 
+add_id(ids, v) -> (
+    s = strip_quotes(v);
+    if(s != '' && (ids ~ s) == null, ids += s);
+    ids
+);
+
 card_ids(nbt) -> (
     ids = [];
     cd = get_custom_data(nbt);
     if(cd, (
         raw = cd:'keycard_ids';
         if(raw, (
-            s = strip_quotes(raw);
-            if(s != '', (
-                for(split(s, ','), (
-                    v = strip_quotes(_);
-                    if(v != '' && (ids ~ v) == null, ids += v)
+            if(type(raw) == 'list', (
+                for(raw, ids = add_id(ids, _))
+            ), (
+                s = strip_quotes(raw);
+                if(s != '', (
+                    for(split(s, ','), ids = add_id(ids, _))
                 ))
             ))
         ));
         old = cd:'keycard_id';
-        if(old, (
-            v = strip_quotes(old);
-            if(v != '' && (ids ~ v) == null, ids += v)
-        ))
+        if(old, ids = add_id(ids, old))
     ));
     ids
 );
@@ -186,7 +190,7 @@ cmd_assign(id) -> (
     ids = card_ids(nbt);
     if((ids ~ id) == null, ids += id);
     cd = ensure_custom_data(nbt);
-    put(cd, 'keycard_ids', join(',', ids));
+    put(cd, 'keycard_ids', '"' + join(',', ids) + '"');
     delete(cd, 'keycard_id');
     inventory_set(p, slot, item:1, item:0, nbt);
     ok_msg(str('ID %s добавлен. Всего на карте: %d (%s)', id, length(ids), join(', ', ids)))
